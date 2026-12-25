@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Flag, Phone, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-react'
-import Button from '../../components/ui/Button'
+import { Phone, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { PillLink } from './parts'
 
 // [what happened, is it a certain sign of fraud?]
 const SIGNS = [
@@ -21,17 +20,12 @@ function verdict(picked) {
 }
 const TONE = { bad: ['bg-[#b3282d] text-white', ShieldAlert], careful: ['bg-hivis text-teal', TriangleAlert], none: ['bg-raised', ShieldCheck] }
 
-export default function Safety({ onReport }) {
+export default function Safety() {
   const [picked, setPicked] = useState([])
-  const navigate = useNavigate()
   const [tone, title, text] = verdict(picked)
   const [color, Icon] = TONE[tone]
-  const report = () => {
-    onReport()
-    navigate('/#contact')
-  }
   return (
-    <section id="safety" aria-labelledby="safety-title" className="mx-auto max-w-7xl scroll-mt-18 px-5 py-20">
+    <section id="safety" aria-labelledby="safety-title" className="mx-auto max-w-7xl px-5 py-14 lg:px-10 lg:py-20">
       <motion.div className="overflow-hidden rounded-3xl border-2 border-[#0a2e2e] bg-surface dark:border-hivis" initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.45 }}>
         <div className="hazard h-5" aria-hidden />
         <div className="grid gap-10 p-6 sm:p-10 lg:grid-cols-2 lg:p-14">
@@ -59,7 +53,7 @@ export default function Safety({ onReport }) {
               <p className="flex items-center gap-2.5 text-lg font-bold"><Icon size={22} className="shrink-0" aria-hidden />{title}</p>
               <p className="mt-1.5">{text}</p>
             </div>
-            <Button variant="secondary" icon={Flag} className="mt-4" onClick={report}>Report a fake offer</Button>
+            <div className="mt-5"><PillLink to="/contact?topic=fake-offer" small>Report a fake offer</PillLink></div>
           </div>
         </div>
       </motion.div>

@@ -5,7 +5,16 @@ import { useStore } from '../store/useStore'
 import { ROLES } from './roles'
 
 const Landing = lazy(() => import('../pages/landing/Landing'))
-const Insight = lazy(() => import('../pages/landing/Insight'))
+const PUBLIC = [
+  ['/services', lazy(() => import('../pages/landing/ServicesPage'))],
+  ['/how-it-works', lazy(() => import('../pages/landing/HowItWorks'))],
+  ['/jobs', lazy(() => import('../pages/landing/Jobs'))],
+  ['/insights', lazy(() => import('../pages/landing/InsightsPage'))],
+  ['/insights/:slug', lazy(() => import('../pages/landing/Insight'))],
+  ['/about', lazy(() => import('../pages/landing/About'))],
+  ['/stay-safe', lazy(() => import('../pages/landing/StaySafe'))],
+  ['/contact', lazy(() => import('../pages/landing/Contact'))],
+]
 const Login = lazy(() => import('../pages/auth/Login'))
 
 const PAGES = {
@@ -58,7 +67,7 @@ export default function AppRoutes() {
     <Suspense fallback={<div className="min-h-dvh" />}>
     <Routes>
       <Route path="/" element={<Landing />} />
-      <Route path="/insights/:slug" element={<Insight />} />
+      {PUBLIC.map(([path, Page]) => <Route key={path} path={path} element={<Page />} />)}
       <Route path="/login" element={session ? <Navigate to={home} replace /> : <Login />} />
       {Object.entries(PAGES).map(([role, pages]) => (
         <Route key={role} path={`/${role}`} element={<RequireRole role={role} />}>

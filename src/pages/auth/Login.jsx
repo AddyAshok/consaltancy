@@ -38,7 +38,7 @@ export default function Login() {
 
   return (
     <main className="grid min-h-dvh lg:grid-cols-[5fr_6fr]">
-      <div className="flex flex-col justify-between gap-6 border-b-8 relative overflow-hidden border-hivis bg-side p-6 text-white lg:border-r-8 lg:border-b-0 lg:p-12">
+      <div className="flex flex-col justify-between gap-6 border-b-8 relative overflow-hidden brand-gradient border-hivis p-6 text-white lg:border-r-8 lg:border-b-0 lg:p-12">
         <SitePlan className="opacity-60" />
         <Link to="/" aria-label="WorkForce Connect home" className="relative self-start"><Logo /></Link>
         <AnimatePresence mode="wait" initial={false}>

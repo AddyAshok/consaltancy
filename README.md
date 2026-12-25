@@ -15,7 +15,8 @@ npm run build    # production build in dist/
 npm run preview  # serve that build locally
 ```
 
-The public site is at `/` with articles under `/insights`. Its contact form saves to this browser and shows up in
+The public site has a home page and `/services`, `/how-it-works`, `/jobs` (live requirements with open positions),
+`/insights`, `/about`, `/stay-safe` and `/contact`. Photos are public domain; see `src/assets/photos/CREDITS.md`. Its contact form saves to this browser and shows up in
 **Admin > Enquiries**; the newsletter form saves nothing. Pick a role at `/login`. Use the menu at the top right to switch role or identity at any time.
 **Admin > Settings > Reset demo data** restores the sample data, dated around today. Do this if you come back
 after a week or more, since attendance is seeded for the week of the first visit.

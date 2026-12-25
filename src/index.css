@@ -1,18 +1,17 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/plus-jakarta-sans';
-@import '@fontsource-variable/archivo/wdth.css';
 @import '@fontsource-variable/noto-sans-devanagari';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   color-scheme: light;
-  --page: #fbf6ec;
-  --surface: #fffdf9;
-  --raised: #f4eddf;
-  --line: #e3d9c6;
-  --ink: #1a2624;
-  --muted: #59645f;
+  --page: #f5f7f6;
+  --surface: #ffffff;
+  --raised: #f1f4f3;
+  --line: #dbe3e0;
+  --ink: #1a2626;
+  --muted: #55635f;
   --primary: #0d3b3b;
   --primary-strong: #0a2e2e;
   --primary-soft: #d9e9e3;
@@ -58,7 +57,6 @@
 
 @theme inline {
   --font-sans: 'Plus Jakarta Sans Variable', 'Noto Sans Devanagari Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-display: 'Archivo Variable', 'Noto Sans Devanagari Variable', 'Segoe UI', system-ui, sans-serif;
   --color-page: var(--page);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
@@ -83,7 +81,6 @@
   body { background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased; font-size: 0.9375rem; word-spacing: 0.06em; }
   html { scroll-behavior: smooth; }
   h1, h2, h3 { text-wrap: balance; }
-  h1, h2, .display { font-family: var(--font-display); font-stretch: 112%; letter-spacing: -0.01em; word-spacing: normal; }
   button:not(:disabled), select, [role='button'] { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   .recharts-surface:focus, .recharts-surface *:focus { outline: none; }
@@ -99,6 +96,9 @@
 .link-line:hover, .link-line:focus-visible { background-size: 100% 2px; }
 /* Form fields on the dark footer. */
 .site-dark { --surface: #143f3d; --line: #3a6863; --ink: #fff; --muted: #b9cdc8; --danger: #ffb4a8; --primary: #f5b324; }
+/* Public site: main brand band. */
+.brand-gradient { background: linear-gradient(105deg, #0a2e2e 0%, #0f5f57 45%, #2f8a4c 100%); }
+.no-scrollbar { scrollbar-width: none; }
 /* Site-safety stripes, used only to mean "take care". */
 .hazard { background: repeating-linear-gradient(-45deg, #f5b324 0 18px, #0a2e2e 18px 36px); }
 @keyframes tape { to { transform: translateX(-50%); } }
