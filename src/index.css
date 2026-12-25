@@ -1,0 +1,101 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/figtree';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --page: #f3f6f5;
+  --surface: #ffffff;
+  --raised: #f0f4f3;
+  --line: #dbe3e1;
+  --ink: #14211f;
+  --muted: #55655f;
+  --primary: #0b6e66;
+  --primary-strong: #08574f;
+  --primary-soft: #dcefec;
+  --on-primary: #ffffff;
+  --danger: #b3282d;
+  --side: #0c2f2c;
+  /* Chart roles (colour-blind-safe order, checked against each surface) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+}
+.dark {
+  color-scheme: dark;
+  --page: #0e1413;
+  --surface: #161d1c;
+  --raised: #1f2927;
+  --line: #2e3a38;
+  --ink: #e9f0ee;
+  --muted: #9cada8;
+  --primary: #3dbdae;
+  --primary-strong: #63d1c3;
+  --primary-soft: #17393a;
+  --on-primary: #06201d;
+  --danger: #f27a7d;
+  --side: #0a1f1d;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+}
+
+@theme inline {
+  --font-sans: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-danger: var(--danger);
+  --color-side: var(--side);
+  --color-hivis: #f7b51b;
+}
+
+@layer base {
+  * { border-color: var(--line); }
+  body { background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  button:not(:disabled), select, [role='button'] { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .recharts-surface:focus, .recharts-surface *:focus { outline: none; }
+}
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes slide-in { from { transform: translateX(2rem); opacity: 0; } }
+.fade-in { animation: fade-in 0.15s ease-out; }
+.slide-in { animation: slide-in 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
+
+/* Printing: when an invoice or payslip is open, print only that document, always in light colours. */
+@media print {
+  @page { margin: 14mm; }
+  :root, .dark {
+    color-scheme: light;
+    --page: #fff; --surface: #fff; --raised: #f0f4f3; --line: #cbd5d2; --ink: #14211f; --muted: #55655f; --primary: #0b6e66;
+  }
+  body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .no-print { display: none !important; }
+  body:has(.print-area) #root { display: none; }
+  .modal-layer, .modal-panel, .modal-body {
+    position: static !important; display: block !important; overflow: visible !important; max-height: none !important;
+    max-width: none !important; padding: 0 !important; background: none !important; box-shadow: none !important; border: 0 !important;
+  }
+}
