@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { Check, CheckCheck, Clock, MapPinOff, TriangleAlert } from 'lucide-react'
-import AttendanceDetails from '../../components/AttendanceDetails'
-import Button from '../../components/Button'
-import EmptyState from '../../components/EmptyState'
-import { FilterSelect } from '../../components/Field'
-import { Modal } from '../../components/Modal'
-import PageHeader from '../../components/PageHeader'
-import WeekPicker from '../../components/WeekPicker'
-import WorkerName from '../../components/WorkerName'
+import AttendanceDetails from '../../components/ui/AttendanceDetails'
+import Button from '../../components/ui/Button'
+import EmptyState from '../../components/ui/EmptyState'
+import { FilterSelect } from '../../components/ui/Field'
+import ExportMenu from '../../components/ui/ExportMenu'
+import { Modal, Presence } from '../../components/ui/Modal'
+import Tooltip, { TERMS } from '../../components/ui/Tooltip'
+import PageHeader from '../../components/ui/PageHeader'
+import WeekPicker from '../../components/ui/WeekPicker'
+import WorkerName from '../../components/ui/WorkerName'
 import { useStore } from '../../store/useStore'
 import { toast, toastResult } from '../../store/useToast'
 import { totalDays } from '../../utils/calculations'
@@ -37,10 +39,11 @@ function Cell({ record, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      aria-label={`${record.status}, ${approval}${outside ? ', outside geo-fence' : ''}`}
-      className={`relative inline-flex h-10 w-14 items-center justify-center gap-1 rounded-lg font-semibold hover:brightness-95 ${color} ${record.approval === 'Pending' ? 'border border-dashed border-current' : ''}`}
+      aria-label={`${record.status}, ${approval}${record.overtime ? `, ${record.overtime} hours overtime` : ''}${outside ? ', outside geo-fence' : ''}`}
+      className={`relative inline-flex h-10 min-w-14 items-center px-1.5 justify-center gap-1 rounded-lg font-semibold hover:brightness-95 ${color} ${record.approval === 'Pending' ? 'border border-dashed border-current' : ''}`}
     >
       {letter}
+      {record.overtime > 0 && <span className="text-[0.6875rem]">+{record.overtime}h</span>}
       {Icon && <Icon size={13} aria-hidden />}
       {outside && (
         <span className="absolute -top-1.5 -right-1.5 rounded-full bg-[#b3282d] p-1 text-white">
@@ -119,7 +122,7 @@ export default function Attendance() {
   return (
     <>
       <PageHeader title="Attendance and timesheets" description="Only approved days flow into invoices and payouts. Select a day to see details or correct it.">
-        <Button icon={CheckCheck} disabled={!approvable.length} onClick={() => approve(rows.map((w) => w.id))}>
+        <Button icon={CheckCheck} simulate disabled={!approvable.length} onClick={() => approve(rows.map((w) => w.id))}>
           Approve week ({approvable.length})
         </Button>
       </PageHeader>
@@ -130,9 +133,21 @@ export default function Attendance() {
         <Button variant={flaggedOnly ? 'primary' : 'secondary'} icon={MapPinOff} aria-pressed={flaggedOnly} onClick={() => setFlaggedOnly(!flaggedOnly)}>
           Outside geo-fence ({flagged.length})
         </Button>
+        <Tooltip text={TERMS.geofence} label="What is a geo-fence?" />
+        <span className="sm:ml-auto">
+          <ExportMenu
+            name={`attendance-${week}`} title="Attendance" rows={records}
+            columns={[
+              { header: 'Date', value: (r) => r.date }, { header: 'Worker', value: (r) => byId(workers, r.workerId).name },
+              { header: 'Company', value: (r) => byId(companies, r.companyId).name }, { header: 'Status', value: (r) => r.status },
+              { header: 'In', value: (r) => r.checkIn ?? '' }, { header: 'Out', value: (r) => r.checkOut ?? '' },
+              { header: 'Overtime hrs', value: (r) => r.overtime }, { header: 'Location', value: (r) => r.geo ?? '' }, { header: 'Approval', value: (r) => r.approval },
+            ]}
+          />
+        </span>
       </div>
 
-      <div className="rounded-xl border bg-surface">
+      <div className="rounded-2xl border bg-surface shadow-card">
         {rows.length ? (
           <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
@@ -149,11 +164,11 @@ export default function Attendance() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((w) => {
+                {rows.map((w, i) => {
                   const own = forWorker(w.id)
                   const pending = own.filter(isApprovable).length
                   return (
-                    <tr key={w.id} className="border-b last:border-0">
+                    <tr key={w.id} style={{ '--i': i }} className="rise border-b last:border-0">
                       <td className="min-w-48 px-4 py-2.5"><WorkerName name={w.name} sub={w.skills[0]} /></td>
                       {days.map((d) => {
                         const record = own.find((r) => r.date === d)
@@ -176,7 +191,7 @@ export default function Attendance() {
             </table>
           </div>
         ) : (
-          <EmptyState title="No attendance for this selection" message="Pick another week or clear the filters." />
+          <EmptyState title="No attendance for this selection" message="Pick another week, or clear the filters to see everyone." action={<Button variant="secondary" onClick={() => { setCompany(''); setFlaggedOnly(false); setWeek(weekStartOf(todayISO())) }}>Show this week</Button>} />
         )}
       </div>
 
@@ -186,11 +201,12 @@ export default function Attendance() {
         ))}
         <li className="flex items-center gap-1.5"><span className="h-6 w-6 rounded border border-dashed border-muted" />Awaiting approval</li>
         <li className="flex items-center gap-1.5"><Check size={14} aria-hidden />Approved</li>
+        <li className="flex items-center gap-1.5"><span className="font-semibold">+2h</span>Overtime</li>
         <li className="flex items-center gap-1.5"><Clock size={14} aria-hidden />On shift</li>
         <li className="flex items-center gap-1.5"><TriangleAlert size={14} aria-hidden />Disputed</li>
         <li className="flex items-center gap-1.5"><MapPinOff size={14} aria-hidden />Outside geo-fence</li>
       </ul>
-      {recordId && <RecordModal record={byId(attendance, recordId)} onClose={() => setRecordId(null)} />}
+      <Presence>{recordId && <RecordModal key={recordId} record={byId(attendance, recordId)} onClose={() => setRecordId(null)} />}</Presence>
     </>
   )
 }

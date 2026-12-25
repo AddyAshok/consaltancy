@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import AttendanceDetails from '../../components/AttendanceDetails'
-import Badge from '../../components/Badge'
-import { IconButton } from '../../components/Button'
-import Card from '../../components/Card'
-import EmptyState from '../../components/EmptyState'
-import { Modal } from '../../components/Modal'
-import PageHeader from '../../components/PageHeader'
+import AttendanceDetails from '../../components/ui/AttendanceDetails'
+import Badge from '../../components/ui/Badge'
+import { IconButton } from '../../components/ui/Button'
+import Card from '../../components/ui/Card'
+import EmptyState from '../../components/ui/EmptyState'
+import { Modal, Presence } from '../../components/ui/Modal'
+import PageHeader from '../../components/ui/PageHeader'
 import { formatDate, formatMonth, formatWeekday, parseISO, toISO, todayISO, weekDays, weekStartOf } from '../../utils/dates'
 import { byId } from '../../utils/selectors'
 import { useWorker } from './useWorker'
@@ -18,7 +18,7 @@ const DAY_COLOR = {
 }
 
 export default function AttendanceHistory() {
-  const { state, worker } = useWorker()
+  const { t, state, worker } = useWorker()
   const today = todayISO()
   const [month, setMonth] = useState(`${today.slice(0, 7)}-01`)
   const [openId, setOpenId] = useState(null)
@@ -36,7 +36,7 @@ export default function AttendanceHistory() {
 
   return (
     <>
-      <PageHeader title="Attendance history" />
+      <PageHeader title={t('attendanceHistory')} description={t('tapDay')} />
       <Card>
         <div className="mb-3 flex items-center justify-between">
           <IconButton icon={ChevronLeft} label="Previous month" onClick={() => shiftMonth(-1)} />
@@ -60,34 +60,34 @@ export default function AttendanceHistory() {
         </div>
         <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t pt-4 text-sm">
           {Object.keys(DAY_COLOR).map((s) => (
-            <li key={s} className="flex items-center gap-2"><span className={`size-4 rounded ${DAY_COLOR[s]}`} aria-hidden />{s}: <strong>{count(s)}</strong></li>
+            <li key={s} className="flex items-center gap-2"><span className={`size-4 rounded ${DAY_COLOR[s]}`} aria-hidden />{t(s)}: <strong>{count(s)}</strong></li>
           ))}
         </ul>
       </Card>
 
-      <Card title="Day by day" className="mt-5" bodyClassName="px-5">
+      <Card title={t('dayByDay')} className="mt-5" bodyClassName="px-6">
         {records.length ? (
           <ul className="divide-y">
-            {records.map((r) => (
-              <li key={r.id}>
+            {records.map((r, i) => (
+              <li key={r.id} className="rise" style={{ '--i': i }}>
                 <button type="button" onClick={() => setOpenId(r.id)} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm">
                   <span>
                     <span className="block font-medium">{formatWeekday(r.date)}, {formatDate(r.date)}</span>
-                    <span className="text-muted">{r.checkIn ? `${r.checkIn} to ${r.checkOut ?? 'now'}` : 'No check-in'}</span>
+                    <span className="text-muted">{r.checkIn ? `${r.checkIn} – ${r.checkOut ?? '…'}${r.overtime ? ` (+${r.overtime}h)` : ''}` : '–'}</span>
                   </span>
                   <span className="flex flex-col items-end gap-1">
-                    <Badge status={r.status} />
-                    <span className="text-xs text-muted">{r.approval}</span>
+                    <Badge status={r.status}>{t(r.status)}</Badge>
+                    <span className="text-xs text-muted">{t(r.approval)}</span>
                   </span>
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <EmptyState title="No attendance this month" message="Days you check in will show here." />
+          <EmptyState title={t('noAttendance')} message={t('noAttendanceHelp')} />
         )}
       </Card>
-      {openId && <Modal title="Attendance details" onClose={() => setOpenId(null)}><AttendanceDetails record={byId(records, openId)} /></Modal>}
+      <Presence>{openId && <Modal key={openId} title={t('attendanceDetails')} onClose={() => setOpenId(null)}><AttendanceDetails record={byId(state.attendance, openId)} /></Modal>}</Presence>
     </>
   )
 }

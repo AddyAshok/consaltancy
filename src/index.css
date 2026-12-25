@@ -1,22 +1,25 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/noto-sans-devanagari';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   color-scheme: light;
-  --page: #f3f6f5;
+  --page: #f5f7f8;
   --surface: #ffffff;
-  --raised: #f0f4f3;
-  --line: #dbe3e1;
-  --ink: #14211f;
-  --muted: #55655f;
-  --primary: #0b6e66;
-  --primary-strong: #08574f;
-  --primary-soft: #dcefec;
+  --raised: #eef2f4;
+  --line: #dde4e8;
+  --ink: #17232b;
+  --muted: #556471;
+  --primary: #0d3b3b;
+  --primary-strong: #0a2e2e;
+  --primary-soft: #dcebe9;
   --on-primary: #ffffff;
+  --success: #15803d;
+  --warn: #b45309;
   --danger: #b3282d;
-  --side: #0c2f2c;
+  --side: #0a2e2e;
   /* Chart roles (colour-blind-safe order, checked against each surface) */
   --series-1: #257de0;
   --series-2: #f47230;
@@ -30,18 +33,20 @@
 }
 .dark {
   color-scheme: dark;
-  --page: #0e1413;
-  --surface: #161d1c;
-  --raised: #1f2927;
-  --line: #2e3a38;
-  --ink: #e9f0ee;
-  --muted: #9cada8;
+  --page: #0c1417;
+  --surface: #141e22;
+  --raised: #1d2a2f;
+  --line: #2b3a40;
+  --ink: #e8eff1;
+  --muted: #9aabb3;
   --primary: #3dbdae;
   --primary-strong: #63d1c3;
   --primary-soft: #17393a;
   --on-primary: #06201d;
+  --success: #4ade80;
+  --warn: #fbbf24;
   --danger: #f27a7d;
-  --side: #0a1f1d;
+  --side: #082424;
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
@@ -51,7 +56,7 @@
 }
 
 @theme inline {
-  --font-sans: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Noto Sans Devanagari Variable', 'Segoe UI', system-ui, sans-serif;
   --color-page: var(--page);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
@@ -62,14 +67,19 @@
   --color-primary-strong: var(--primary-strong);
   --color-primary-soft: var(--primary-soft);
   --color-on-primary: var(--on-primary);
+  --color-success: var(--success);
+  --color-warn: var(--warn);
   --color-danger: var(--danger);
   --color-side: var(--side);
-  --color-hivis: #f7b51b;
+  --color-teal: #0d3b3b;
+  --color-hivis: #f5b324;
+  --shadow-card: 0 1px 2px rgb(13 59 59 / 0.04), 0 4px 16px rgb(13 59 59 / 0.05);
 }
 
 @layer base {
   * { border-color: var(--line); }
-  body { background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  body { background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased; font-size: 0.9375rem; word-spacing: 0.06em; }
+  html { scroll-behavior: smooth; }
   h1, h2, h3 { text-wrap: balance; }
   button:not(:disabled), select, [role='button'] { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -77,11 +87,17 @@
 }
 
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes slide-in { from { transform: translateX(2rem); opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes pulse-ring { from { transform: scale(1); opacity: 0.45; } to { transform: scale(1.06, 1.45); opacity: 0; } }
+@keyframes bob { 50% { transform: translateY(-4px); } }
 .fade-in { animation: fade-in 0.15s ease-out; }
-.slide-in { animation: slide-in 0.2s ease-out; }
+/* Staggered list entrance: set --i to the item's index. */
+.rise { animation: rise 0.3s ease-out backwards; animation-delay: calc(min(var(--i, 0), 12) * 35ms); }
+.pulse-ring { position: relative; isolation: isolate; }
+.pulse-ring::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--color-hivis); animation: pulse-ring 1.8s ease-out infinite; }
+.bob { animation: bob 2.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 180ms); }
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation: none !important; transition: none !important; }
+  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
 /* Printing: when an invoice or payslip is open, print only that document, always in light colours. */
@@ -89,7 +105,7 @@
   @page { margin: 14mm; }
   :root, .dark {
     color-scheme: light;
-    --page: #fff; --surface: #fff; --raised: #f0f4f3; --line: #cbd5d2; --ink: #14211f; --muted: #55655f; --primary: #0b6e66;
+    --page: #fff; --surface: #fff; --raised: #f0f4f3; --line: #cbd5d2; --ink: #17232b; --muted: #556471; --primary: #0d3b3b;
   }
   body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .no-print { display: none !important; }

@@ -1,24 +1,26 @@
 import { useState } from 'react'
 import { Check, CheckCheck, ChevronLeft, ChevronRight, Flag } from 'lucide-react'
-import AttendanceDetails from '../../components/AttendanceDetails'
-import Badge from '../../components/Badge'
-import Button, { IconButton } from '../../components/Button'
-import DataTable, { RowActions } from '../../components/DataTable'
-import { Textarea } from '../../components/Field'
-import { Modal } from '../../components/Modal'
-import PageHeader from '../../components/PageHeader'
-import WorkerName from '../../components/WorkerName'
+import AttendanceDetails from '../../components/ui/AttendanceDetails'
+import Badge from '../../components/ui/Badge'
+import Button, { IconButton } from '../../components/ui/Button'
+import DataTable, { RowActions } from '../../components/ui/DataTable'
+import ExportMenu from '../../components/ui/ExportMenu'
+import { FilterSelect, Textarea } from '../../components/ui/Field'
+import { Modal, Presence } from '../../components/ui/Modal'
+import PageHeader from '../../components/ui/PageHeader'
+import { TERMS } from '../../components/ui/Tooltip'
+import WorkerName from '../../components/ui/WorkerName'
 import { toast } from '../../store/useToast'
 import { addDays, formatLongDate, todayISO } from '../../utils/dates'
 import { plural } from '../../utils/format'
 import { byId, isApprovable, isLocked } from '../../utils/selectors'
-import { useForm } from '../../utils/useForm'
+import { useForm } from '../../hooks/useForm'
 import { minLength, required } from '../../utils/validation'
 import { useCompany } from './useCompany'
 
 function DisputeModal({ record, name, onClose }) {
   const { state } = useCompany()
-  const { bind, submit } = useForm({ reason: '' }, { reason: [required('Reason'), minLength('Reason', 10)] })
+  const { bind, submit, submitting } = useForm({ reason: '' }, { reason: [required('Reason'), minLength('Reason', 10)] })
   const send = submit(({ reason }) => {
     state.disputeAttendance(record.id, reason.trim())
     toast.success('Dispute sent to the admin')
@@ -31,13 +33,13 @@ function DisputeModal({ record, name, onClose }) {
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" form="dispute-form">Send dispute</Button>
+          <Button type="submit" loading={submitting} form="dispute-form">Send dispute</Button>
         </>
       }
     >
       <AttendanceDetails record={record} />
       <form id="dispute-form" noValidate onSubmit={send} className="mt-5">
-        <Textarea label="What is wrong with this record?" hint="Disputed days are not billed until the admin settles them." {...bind('reason')} />
+        <Textarea label="What is wrong with this record?" placeholder="For example: left two hours early" hint="Disputed days are not billed until the admin settles them." {...bind('reason')} />
       </form>
     </Modal>
   )
@@ -47,10 +49,11 @@ export default function Attendance() {
   const { state, attendance, requirements } = useCompany()
   const [date, setDate] = useState(todayISO())
   const [disputeId, setDisputeId] = useState(null)
-  const rows = attendance.filter((r) => r.date === date)
+  const [site, setSite] = useState('')
+  const siteOf = (r) => byId(requirements, r.requirementId).site
+  const rows = attendance.filter((r) => r.date === date && (!site || siteOf(r) === site))
   const approvable = rows.filter(isApprovable)
   const nameOf = (r) => byId(state.workers, r.workerId).name
-  const siteOf = (r) => byId(requirements, r.requirementId).site
 
   const approve = (list) => {
     state.approveAttendance(list.map((r) => r.id))
@@ -60,7 +63,7 @@ export default function Attendance() {
   return (
     <>
       <PageHeader title="Attendance" description={formatLongDate(date)}>
-        <div className="flex h-10 items-center rounded-lg border bg-surface">
+        <div className="flex h-11 items-center rounded-xl border bg-surface">
           <IconButton icon={ChevronLeft} label="Previous day" onClick={() => setDate(addDays(date, -1))} />
           <input
             type="date" aria-label="Date" value={date} max={todayISO()}
@@ -69,18 +72,34 @@ export default function Attendance() {
           />
           <IconButton icon={ChevronRight} label="Next day" disabled={date >= todayISO()} onClick={() => setDate(addDays(date, 1))} />
         </div>
-        <Button icon={CheckCheck} disabled={!approvable.length} onClick={() => approve(approvable)}>Approve all ({approvable.length})</Button>
+        <Button simulate icon={CheckCheck} disabled={!approvable.length} onClick={() => approve(approvable)}>Approve all ({approvable.length})</Button>
       </PageHeader>
       <DataTable
         rows={rows}
         searchPlaceholder="Search workers"
-        empty={{ title: 'No attendance for this day', message: 'Records appear when your deployed workers check in. Sunday is the weekly off.' }}
+        filters={
+          <>
+            <FilterSelect label="Site" value={site} onChange={setSite} options={[...new Set(requirements.map((r) => r.site))]} />
+            <ExportMenu
+              name={`attendance-${date}`} title="Attendance" rows={rows}
+              columns={[
+                { header: 'Date', value: (r) => r.date }, { header: 'Worker', value: nameOf }, { header: 'Site', value: siteOf }, { header: 'In', value: (r) => r.checkIn ?? '' },
+                { header: 'Out', value: (r) => r.checkOut ?? '' }, { header: 'Status', value: (r) => r.status }, { header: 'Overtime hrs', value: (r) => r.overtime }, { header: 'Approval', value: (r) => r.approval },
+              ]}
+            />
+          </>
+        }
+        empty={{
+          title: 'No attendance for this day', message: 'Records appear when your workers check in. Sunday is the weekly off.',
+          action: date === todayISO() ? <Button variant="secondary" onClick={() => setDate(addDays(date, -1))}>See the day before</Button> : <Button variant="secondary" onClick={() => setDate(todayISO())}>Go to today</Button>,
+        }}
         columns={[
           { key: 'worker', header: 'Worker', value: nameOf, render: (r) => <WorkerName name={nameOf(r)} sub={siteOf(r)} /> },
           { key: 'checkIn', header: 'In', render: (r) => r.checkIn ?? '–' },
           { key: 'checkOut', header: 'Out', render: (r) => r.checkOut ?? (r.checkIn ? <Badge status="On shift" /> : '–') },
-          { key: 'geo', header: 'Location', render: (r) => (r.geo ? <Badge status={r.geo} /> : '–') },
+          { key: 'geo', header: 'Location', tip: TERMS.geofence, render: (r) => (r.geo ? <Badge status={r.geo} /> : '–') },
           { key: 'selfie', header: 'Selfie', value: (r) => (r.selfie ? 'Yes' : 'No'), render: (r) => (r.selfie ? 'Yes' : 'No') },
+          { key: 'overtime', header: 'OT hrs', align: 'right' },
           { key: 'status', header: 'Status', render: (r) => <Badge status={r.status} /> },
           { key: 'approval', header: 'Approval', render: (r) => <Badge status={r.approval} /> },
           {
@@ -97,7 +116,7 @@ export default function Attendance() {
           },
         ]}
       />
-      {disputeId && <DisputeModal record={byId(attendance, disputeId)} name={nameOf(byId(attendance, disputeId))} onClose={() => setDisputeId(null)} />}
+      <Presence>{disputeId && <DisputeModal key={disputeId} record={byId(attendance, disputeId)} name={nameOf(byId(attendance, disputeId))} onClose={() => setDisputeId(null)} />}</Presence>
     </>
   )
 }

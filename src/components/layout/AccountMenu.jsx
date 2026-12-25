@@ -4,7 +4,7 @@ import { ChevronDown, LogOut } from 'lucide-react'
 import { ROLES } from '../../routes/roles'
 import { useStore } from '../../store/useStore'
 import { byId } from '../../utils/selectors'
-import Avatar from '../Avatar'
+import Avatar from '../ui/Avatar'
 
 /** Signed-in identity, demo role switcher and logout. */
 export default function AccountMenu() {

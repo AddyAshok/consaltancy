@@ -1,5 +1,5 @@
 import {
-  Banknote, Building2, CalendarCheck, CircleHelp, ClipboardList, FilePlus2, FileText, Gift, Home, LayoutDashboard,
+  Banknote, Bell, ChartColumn, Building2, CalendarCheck, CircleHelp, ClipboardList, FilePlus2, FileText, Gift, Home, LayoutDashboard,
   MessageSquareWarning, Settings, Star, UserRound, Users,
 } from 'lucide-react'
 
@@ -17,6 +17,7 @@ export const ROLES = {
       { to: '/admin/invoices', label: 'Invoicing', icon: FileText },
       { to: '/admin/payouts', label: 'Payouts', icon: Banknote },
       { to: '/admin/complaints', label: 'Complaints', icon: MessageSquareWarning },
+      { to: '/admin/reports', label: 'Reports', icon: ChartColumn },
       { to: '/admin/settings', label: 'Settings', icon: Settings },
     ],
   },
@@ -38,12 +39,13 @@ export const ROLES = {
     home: '/worker',
     defaultUser: 'W001',
     nav: [
-      { to: '/worker', label: 'Home', short: 'Home', icon: Home, end: true },
-      { to: '/worker/offers', label: 'Job offers', short: 'Offers', icon: Gift },
-      { to: '/worker/attendance', label: 'Attendance', short: 'Days', icon: CalendarCheck },
-      { to: '/worker/earnings', label: 'Earnings', short: 'Pay', icon: Banknote },
-      { to: '/worker/help', label: 'Help', short: 'Help', icon: CircleHelp },
-      { to: '/worker/profile', label: 'Profile', short: 'Profile', icon: UserRound },
+      { to: '/worker', key: 'home', short: 'home', icon: Home, end: true },
+      { to: '/worker/offers', key: 'jobOffers', short: 'offers', icon: Gift },
+      { to: '/worker/attendance', key: 'attendance', short: 'days', icon: CalendarCheck },
+      { to: '/worker/earnings', key: 'earningsNav', short: 'pay', icon: Banknote },
+      { to: '/worker/help', key: 'help', short: 'help', icon: CircleHelp },
+      { to: '/worker/profile', key: 'profile', short: 'profile', icon: UserRound },
+      { to: '/worker/notifications', key: 'notifications', icon: Bell },
     ],
   },
 }

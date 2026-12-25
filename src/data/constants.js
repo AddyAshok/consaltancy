@@ -8,6 +8,14 @@ export const SHIFTS = {
   Night: { start: '22:00', end: '06:00' },
 }
 
+/** The staffing company shown on invoices and payslips. */
+export const ISSUER = {
+  name: 'WorkForce Connect',
+  address: '4th Floor, Deccan Business Centre, Shivajinagar, Pune 411005',
+  gst: '27AAAAA9999Z1Z9',
+  email: 'hello@workforceconnect.example',
+}
+
 export const DOCUMENT_TYPES = ['Aadhaar card', 'PAN card', 'Bank passbook', 'Police verification']
 
 export const ISSUE_TYPES = ['Payment', 'Attendance', 'Site safety', 'Supervisor conduct', 'Other']

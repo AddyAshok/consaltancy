@@ -1,14 +1,15 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Pencil } from 'lucide-react'
-import Badge from '../../components/Badge'
-import Button from '../../components/Button'
-import Card from '../../components/Card'
-import DataTable from '../../components/DataTable'
-import Details from '../../components/Details'
-import EmptyState from '../../components/EmptyState'
-import InvoiceModal from '../../components/InvoiceModal'
-import PageHeader from '../../components/PageHeader'
+import { useNavigate, useParams } from 'react-router-dom'
+import { Pencil } from 'lucide-react'
+import Badge from '../../components/ui/Badge'
+import Button from '../../components/ui/Button'
+import Card from '../../components/ui/Card'
+import DataTable from '../../components/ui/DataTable'
+import Details from '../../components/ui/Details'
+import EmptyState from '../../components/ui/EmptyState'
+import { Presence } from '../../components/ui/Modal'
+import InvoiceModal from '../../components/ui/InvoiceModal'
+import PageHeader from '../../components/ui/PageHeader'
 import { useStore } from '../../store/useStore'
 import { formatDate, formatWeek } from '../../utils/dates'
 import { formatINR, formatINR2, formatPhone } from '../../utils/format'
@@ -32,10 +33,8 @@ export default function CompanyDetail() {
 
   return (
     <>
-      <Link to="/admin/companies" className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-        <ArrowLeft size={16} aria-hidden /> All companies
-      </Link>
-      <PageHeader title={company.name} description={company.industry}>
+      <PageHeader title={company.name} description={company.industry} breadcrumbs={[['Companies', '/admin/companies'], [company.name]]}>
+        <Badge status={company.status} />
         <Button variant="secondary" icon={Pencil} onClick={() => setEditing(true)}>Edit</Button>
       </PageHeader>
       <Card>
@@ -76,8 +75,8 @@ export default function CompanyDetail() {
           { key: 'status', header: 'Status', render: (i) => <Badge status={i.status} /> },
         ]}
       />
-      {editing && <CompanyForm company={company} onClose={() => setEditing(false)} />}
-      {invoiceId && <InvoiceModal invoice={byId(invoices, invoiceId)} onClose={() => setInvoiceId(null)} />}
+      <Presence>{editing && <CompanyForm key="edit" company={company} onClose={() => setEditing(false)} />}</Presence>
+      <Presence>{invoiceId && <InvoiceModal key={invoiceId} invoice={byId(invoices, invoiceId)} onClose={() => setInvoiceId(null)} />}</Presence>
     </>
   )
 }

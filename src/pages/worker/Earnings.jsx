@@ -1,56 +1,67 @@
 import { useState } from 'react'
-import { ChevronRight, Wallet } from 'lucide-react'
-import Badge from '../../components/Badge'
-import Card from '../../components/Card'
-import EmptyState from '../../components/EmptyState'
-import PageHeader from '../../components/PageHeader'
-import PayslipModal from '../../components/PayslipModal'
-import { formatWeek } from '../../utils/dates'
-import { formatINR, formatINR2, plural } from '../../utils/format'
+import { useNavigate } from 'react-router-dom'
+import { Wallet } from 'lucide-react'
+import CountUp from '../../components/animations/CountUp'
+import Badge from '../../components/ui/Badge'
+import Button from '../../components/ui/Button'
+import Card from '../../components/ui/Card'
+import EmptyState from '../../components/ui/EmptyState'
+import { Presence } from '../../components/ui/Modal'
+import PageHeader from '../../components/ui/PageHeader'
+import PayslipModal, { PayslipDownload } from '../../components/ui/PayslipModal'
+import { formatMonth, formatWeek } from '../../utils/dates'
+import { formatINR, formatINR2 } from '../../utils/format'
 import { byId, payslipsForWorker } from '../../utils/selectors'
 import { useWorker } from './useWorker'
 
 export default function Earnings() {
-  const { state, worker } = useWorker()
+  const { t, state, worker } = useWorker()
   const [openId, setOpenId] = useState(null)
+  const navigate = useNavigate()
   const slips = payslipsForWorker(state, worker.id)
-  const net = (status) => slips.filter((s) => s.status === status).reduce((t, s) => t + s.net, 0)
+  const net = (status) => slips.filter((s) => s.status === status).reduce((sum, s) => sum + s.net, 0)
+  const months = [...new Set(slips.map((s) => s.weekStart.slice(0, 7)))]
+  const opened = byId(slips, openId)
 
   return (
     <>
-      <PageHeader title="Earnings and payslips" />
+      <PageHeader title={t('earningsTitle')} />
       <dl className="mb-5 grid grid-cols-2 gap-4">
-        {[['Paid so far', 'Paid'], ['To be paid', 'Pending']].map(([label, status]) => (
-          <div key={status} className="rounded-xl border bg-surface p-4">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className="mt-1 text-2xl font-bold">{formatINR(net(status))}</dd>
+        {[['paidSoFar', 'Paid'], ['toBePaid', 'Pending']].map(([label, status]) => (
+          <div key={status} className="rounded-2xl border bg-surface p-5 shadow-card">
+            <dt className="text-sm text-muted">{t(label)}</dt>
+            <dd className="mt-1 text-2xl font-bold"><CountUp value={net(status)} format={formatINR} /></dd>
           </div>
         ))}
       </dl>
-      <Card title="Weekly payslips" bodyClassName="px-5">
-        {slips.length ? (
+      {months.map((month) => (
+        <Card key={month} title={formatMonth(`${month}-01`)} className="mb-5" bodyClassName="px-6">
           <ul className="divide-y">
-            {slips.map((s) => (
-              <li key={s.id}>
-                <button type="button" onClick={() => setOpenId(s.id)} className="flex w-full items-center gap-3 py-4 text-left">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{formatWeek(s.weekStart)}</span>
-                    <span className="text-sm text-muted">{plural(s.days, 'day')}, gross {formatINR(s.gross)}</span>
+            {slips.filter((s) => s.weekStart.startsWith(month)).map((s, i) => (
+              <li key={s.id} style={{ '--i': i }} className="rise py-4">
+                <button type="button" onClick={() => setOpenId(s.id)} className="flex w-full items-start justify-between gap-3 text-left">
+                  <span>
+                    <span className="block font-medium">{formatWeek(s.weekStart)}</span>
+                    <span className="text-sm text-muted">{t('nDays', { n: s.days })}, {t('gross', { amount: formatINR(s.gross) })}</span>
                   </span>
-                  <span className="flex flex-col items-end gap-1">
-                    <span className="font-semibold tabular-nums">{formatINR2(s.net)}</span>
-                    <Badge status={s.status} />
+                  <span className="text-right">
+                    <span className="block text-lg font-bold tabular-nums">{formatINR2(s.net)}</span>
+                    <span className="text-xs text-muted">{t('netPay')}</span>
                   </span>
-                  <ChevronRight size={18} className="text-muted" aria-hidden />
                 </button>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <Badge status={s.status}>{t(s.status)}</Badge>
+                  <PayslipDownload slip={s} size="sm" />
+                </div>
               </li>
             ))}
           </ul>
-        ) : (
-          <EmptyState icon={Wallet} title="No payslips yet" message="A payslip appears once your attendance is approved." />
-        )}
-      </Card>
-      {byId(slips, openId) && <PayslipModal slip={byId(slips, openId)} onClose={() => setOpenId(null)} />}
+        </Card>
+      ))}
+      {!slips.length && (
+        <Card><EmptyState icon={Wallet} title={t('noPayslips')} message={t('noPayslipsHelp')} action={<Button onClick={() => navigate('/worker/offers')}>{t('seeOffers')}</Button>} /></Card>
+      )}
+      <Presence>{opened && <PayslipModal key={opened.id} slip={opened} onClose={() => setOpenId(null)} />}</Presence>
     </>
   )
 }

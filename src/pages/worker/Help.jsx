@@ -1,19 +1,20 @@
-import Badge from '../../components/Badge'
-import Button from '../../components/Button'
-import Card from '../../components/Card'
-import EmptyState from '../../components/EmptyState'
-import { Input, Select, Textarea } from '../../components/Field'
-import PageHeader from '../../components/PageHeader'
+import Badge from '../../components/ui/Badge'
+import Button from '../../components/ui/Button'
+import Card from '../../components/ui/Card'
+import EmptyState from '../../components/ui/EmptyState'
+import Faq from '../../components/ui/Faq'
+import { Input, Select, Textarea } from '../../components/ui/Field'
+import PageHeader from '../../components/ui/PageHeader'
+import Timeline from '../../components/ui/Timeline'
 import { ISSUE_TYPES } from '../../data/constants'
+import { useForm } from '../../hooks/useForm'
 import { toast } from '../../store/useToast'
-import { formatDateTime } from '../../utils/dates'
-import { useForm } from '../../utils/useForm'
 import { minLength, required } from '../../utils/validation'
 import { useWorker } from './useWorker'
 
 export default function Help() {
-  const { state, worker, company } = useWorker()
-  const { bind, submit, reset } = useForm(
+  const { t, state, worker, company } = useWorker()
+  const { bind, submit, submitting, reset } = useForm(
     { type: '', subject: '', description: '' },
     { type: [required('Issue type')], subject: [required('Subject')], description: [required('Description'), minLength('Description', 10)] },
   )
@@ -21,38 +22,42 @@ export default function Help() {
 
   const send = submit((v) => {
     state.raiseComplaint({ ...v, subject: v.subject.trim(), description: v.description.trim(), raisedBy: 'Worker', workerId: worker.id, companyId: company?.id ?? null })
-    toast.success('Your issue has been sent')
+    toast.success(t('issueSent'))
     reset()
   })
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Help" description="Tell us what went wrong and follow the reply here." />
-      <Card title="Raise an issue">
+      <PageHeader title={t('help')} description={t('helpText')} />
+      <section>
+        <h2 className="mb-3 text-lg font-semibold">{t('faqs')}</h2>
+        <Faq items={[1, 2, 3, 4].map((n) => [t(`faq${n}q`), t(`faq${n}a`)])} />
+      </section>
+      <Card title={t('raiseIssue')}>
         <form noValidate onSubmit={send} className="space-y-4">
-          <Select label="Issue type" placeholder="Select a type" options={ISSUE_TYPES} {...bind('type')} />
-          <Input label="Subject" {...bind('subject')} />
-          <Textarea label="Description" {...bind('description')} />
-          <Button type="submit" className="h-12 w-full">Send issue</Button>
+          <Select label={t('issueType')} placeholder={t('selectType')} options={ISSUE_TYPES} {...bind('type')} />
+          <Input label={t('subject')} placeholder={t('subjectHint')} {...bind('subject')} />
+          <Textarea label={t('description')} hint={t('descriptionHint')} {...bind('description')} />
+          <Button type="submit" loading={submitting} className="h-12 w-full">{t('sendIssue')}</Button>
         </form>
       </Card>
-      <Card title="Your past issues" bodyClassName="px-5">
+      <Card title={t('pastIssues')} bodyClassName="px-6">
         {mine.length ? (
           <ul className="divide-y">
-            {mine.map((c) => (
-              <li key={c.id} className="py-4 text-sm">
+            {mine.map((c, i) => (
+              <li key={c.id} className="rise py-5 text-sm" style={{ '--i': i }}>
                 <div className="flex items-start justify-between gap-3">
-                  <span className="font-medium">{c.subject}</span>
-                  <Badge status={c.status} />
+                  <span className="font-semibold">{c.subject}</span>
+                  <Badge status={c.status}>{t(c.status)}</Badge>
                 </div>
-                <p className="mt-1 text-muted">{c.description}</p>
-                {c.resolution && <p className="mt-2 rounded-lg bg-raised p-3"><span className="font-semibold">Reply:</span> {c.resolution}</p>}
-                <p className="mt-2 text-xs text-muted">{c.id}, {c.type}, {formatDateTime(c.createdAt)}</p>
+                <p className="mt-1 mb-4 text-muted">{c.description}</p>
+                <Timeline complaint={c} />
+                {c.resolution && <p className="mt-4 rounded-xl bg-raised p-3"><span className="font-semibold">{t('reply')}:</span> {c.resolution}</p>}
               </li>
             ))}
           </ul>
         ) : (
-          <EmptyState title="No issues raised" message="Anything you report will be listed here with its status." />
+          <EmptyState title={t('noIssues')} message={t('noIssuesHelp')} />
         )}
       </Card>
     </div>

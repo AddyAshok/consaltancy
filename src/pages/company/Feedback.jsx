@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import Button from '../../components/Button'
-import Card from '../../components/Card'
-import EmptyState from '../../components/EmptyState'
-import { Textarea } from '../../components/Field'
-import PageHeader from '../../components/PageHeader'
-import { Rating, StarInput } from '../../components/StarRating'
-import WorkerName from '../../components/WorkerName'
+import { useNavigate } from 'react-router-dom'
+import Button from '../../components/ui/Button'
+import Card from '../../components/ui/Card'
+import EmptyState from '../../components/ui/EmptyState'
+import { Textarea } from '../../components/ui/Field'
+import PageHeader from '../../components/ui/PageHeader'
+import { Rating, StarInput } from '../../components/ui/StarRating'
+import WorkerName from '../../components/ui/WorkerName'
 import { toast } from '../../store/useToast'
 import { formatDate } from '../../utils/dates'
 import { byId } from '../../utils/selectors'
@@ -16,16 +17,20 @@ function RateForm({ deployment, worker, title }) {
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const submit = (e) => {
     e.preventDefault()
     if (!rating) return setError('Choose a rating from 1 to 5 stars')
-    state.rateDeployment(deployment.id, rating, comment.trim())
-    toast.success(`Thanks. ${worker.name} rated ${rating} out of 5.`)
+    setSaving(true)
+    setTimeout(() => {
+      state.rateDeployment(deployment.id, rating, comment.trim())
+      toast.success(`Thanks. ${worker.name} rated ${rating} out of 5.`)
+    }, 800)
   }
   return (
     <Card>
-      <form noValidate onSubmit={submit} className="space-y-4">
+      <form noValidate onSubmit={submit} className="space-y-5">
         <WorkerName name={worker.name} sub={`${title}, ended ${formatDate(deployment.endDate)}`} />
         <div>
           <StarInput
@@ -38,14 +43,15 @@ function RateForm({ deployment, worker, title }) {
           />
           {error && <p role="alert" className="mt-1 text-sm text-danger">{error}</p>}
         </div>
-        <Textarea id={`comment-${deployment.id}`} label="Comment (optional)" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
-        <Button type="submit">Submit rating</Button>
+        <Textarea id={`comment-${deployment.id}`} label="Review (optional)" placeholder="What did they do well? What could be better?" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
+        <Button type="submit" loading={saving}>Submit rating</Button>
       </form>
     </Card>
   )
 }
 
 export default function Feedback() {
+  const navigate = useNavigate()
   const { state, requirements, deployments } = useCompany()
   const ended = deployments.filter((d) => d.status !== 'Active').sort((a, b) => b.endDate.localeCompare(a.endDate))
   const toRate = ended.filter((d) => !d.rating)
@@ -60,7 +66,7 @@ export default function Feedback() {
           {toRate.map((d) => <RateForm key={d.id} deployment={d} worker={byId(state.workers, d.workerId)} title={titleOf(d)} />)}
         </div>
       ) : (
-        <Card><EmptyState title="Nothing to rate" message="Workers appear here when their assignment ends." /></Card>
+        <Card><EmptyState title="Nothing to rate right now" message="When an assignment ends, tell us how it went here. It helps us send you better matches." action={<Button variant="secondary" onClick={() => navigate('/company/requirements')}>See my requirements</Button>} /></Card>
       )}
       {rated.length > 0 && (
         <Card title="Your past ratings" className="mt-6" bodyClassName="px-5">

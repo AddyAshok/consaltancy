@@ -1,5 +1,5 @@
 import { DOCUMENT_TYPES, SHIFTS } from './constants'
-import { DEFAULT_MARGIN_PCT, requirementStatus } from '../utils/calculations'
+import { DEFAULT_SETTINGS, requirementStatus } from '../utils/calculations'
 import { addDays, nowTime, parseISO, todayISO, weekStartOf } from '../utils/dates'
 import { invoiceDraft, pendingPayslip } from '../utils/selectors'
 
@@ -54,13 +54,13 @@ const COMPANIES = [
 
 // title, company, skill, needed, shift, site, rate, start offset, end offset (days from this Monday), active workers
 const REQUIREMENTS = [
-  ['Forklift operators for inbound dock', 'C01', 'Forklift Operator', 2, 'Morning', 'Chakan Warehouse, Gate 2', 950, -28, 60, [1, 2]],
-  ['Loading and unloading crew', 'C01', 'Helper', 4, 'Evening', 'Chakan Warehouse, Bay 5', 650, -28, 45, [3, 4]],
-  ['Canteen cooks', 'C02', 'Cook', 2, 'Morning', 'Peenya Plant Canteen', 850, -28, 75, [5, 6]],
-  ['Night security guards', 'C03', 'Security', 4, 'Night', 'Gachibowli Tower B', 720, -28, 90, [7, 8]],
-  ['Office housekeeping staff', 'C03', 'Housekeeping', 3, 'Morning', 'Gachibowli Tower A', 600, -28, 90, [9]],
-  ['Maintenance electricians', 'C04', 'Electrician', 2, 'Morning', 'Oragadam Plant 1', 1050, -28, 40, [10]],
-  ['Ward housekeeping staff', 'C05', 'Housekeeping', 3, 'Evening', 'Andheri East Main Block', 620, -28, 60, [11]],
+  ['Forklift operators for inbound dock', 'C01', 'Forklift Operator', 2, 'Morning', 'Chakan Warehouse, Gate 2', 950, -56, 60, [1, 2]],
+  ['Loading and unloading crew', 'C01', 'Helper', 4, 'Evening', 'Chakan Warehouse, Bay 5', 650, -56, 45, [3, 4]],
+  ['Canteen cooks', 'C02', 'Cook', 2, 'Morning', 'Peenya Plant Canteen', 850, -56, 75, [5, 6]],
+  ['Night security guards', 'C03', 'Security', 4, 'Night', 'Gachibowli Tower B', 720, -56, 90, [7, 8]],
+  ['Office housekeeping staff', 'C03', 'Housekeeping', 3, 'Morning', 'Gachibowli Tower A', 600, -56, 90, [9]],
+  ['Maintenance electricians', 'C04', 'Electrician', 2, 'Morning', 'Oragadam Plant 1', 1050, -56, 40, [10]],
+  ['Ward housekeeping staff', 'C05', 'Housekeeping', 3, 'Evening', 'Andheri East Main Block', 620, -56, 60, [11]],
   ['Main gate security', 'C05', 'Security', 2, 'Night', 'Andheri East Main Gate', 750, 3, 95, []],
   ['Production line helpers', 'C04', 'Helper', 5, 'Morning', 'Oragadam Plant 2', 640, 7, 70, []],
   ['Festive season dispatch helpers', 'C01', 'Helper', 2, 'Morning', 'Chakan Warehouse, Dispatch', 630, -28, -16, []],
@@ -70,13 +70,15 @@ const REQUIREMENTS = [
 const PAST_DEPLOYMENTS = [
   [12, 'R010', -28, -16, null, ''],
   [13, 'R010', -28, -16, 5, 'Reliable and quick on the dispatch line.'],
-  [25, 'R003', -70, -31, null, ''],
-  [20, 'R004', -60, -30, 3, 'Late on a few nights.'],
-  [14, 'R006', -75, -32, null, ''],
-  [15, 'R007', -65, -30, 4, 'Good with ward hygiene protocol.'],
+  [25, 'R003', -110, -58, null, ''],
+  [20, 'R004', -100, -58, 3, 'Late on a few nights.'],
+  [14, 'R006', -115, -58, null, ''],
+  [15, 'R007', -95, -58, 4, 'Good with ward hygiene protocol.'],
 ]
 
 const DEMO_WORKER_ID = 'W001'
+const HISTORY_WEEKS = 8
+const LATE_JOINER = 4 // starts this week, so the deployment trend has something to show
 const CURRENT_WEEK_RECORDS = 40
 
 function shiftTime(time, deltaMinutes) {
@@ -94,7 +96,7 @@ export function createSeed() {
   const hoursAgo = (h) => now - h * 3600000
 
   const companies = COMPANIES.map(([name, industry, gst, contact, city, paymentTerms], i) => ({
-    id: `C${pad(i + 1, 2)}`, name, industry, gst, contact, city, paymentTerms, phone: `99999100${pad(i + 1, 2)}`,
+    id: `C${pad(i + 1, 2)}`, name, industry, gst, contact, city, paymentTerms, status: 'Active', phone: `99999100${pad(i + 1, 2)}`,
   }))
 
   const requirements = REQUIREMENTS.map(
@@ -112,7 +114,7 @@ export function createSeed() {
       id: `D${pad(deployments.length + 1, 3)}`, workerId: `W${pad(n, 3)}`, requirementId, startDate, endDate, status, rating, feedback,
     })
   REQUIREMENTS.forEach((row, i) =>
-    row[9].forEach((n) => deploy(n, requirements[i].id, requirements[i].startDate, requirements[i].endDate, 'Active')),
+    row[9].forEach((n) => deploy(n, requirements[i].id, n === LATE_JOINER ? thisWeek : requirements[i].startDate, requirements[i].endDate, 'Active')),
   )
   PAST_DEPLOYMENTS.forEach(([n, req, start, end, rating, feedback]) =>
     deploy(n, req, addDays(thisWeek, start), addDays(thisWeek, end), 'Completed', rating, feedback),
@@ -131,10 +133,18 @@ export function createSeed() {
       availability: busy.has(id) ? 'Busy' : 'Available',
       bankLast4: String(int(1000, 9999)),
       bankName: ['State Bank of India', 'Bank of Baroda', 'Canara Bank', 'HDFC Bank'][i % 4],
-      documents: DOCUMENT_TYPES.map((type, d) => ({
-        type,
-        fileName: kyc === 'Pending' && d === 3 ? null : `${type.toLowerCase().replaceAll(' ', '-')}.pdf`,
-      })),
+      uan: `1009${pad(int(0, 99999999), 8)}`,
+      esiNumber: `3100${pad(int(0, 999999), 6)}`,
+      joinedAt: i >= 22 ? addDays(today, -int(1, 6)) : addDays(today, -int(60, 900)),
+      documents: DOCUMENT_TYPES.map((type, d) => {
+        const missing = kyc === 'Pending' && d === 3
+        const expired = d === 3 && (kyc === 'Rejected' || i % 7 === 2)
+        return {
+          type,
+          fileName: missing ? null : `${type.toLowerCase().replaceAll(' ', '-')}.pdf`,
+          status: missing ? null : expired ? 'Expired' : kyc === 'Pending' ? 'Pending' : 'Verified',
+        }
+      }),
     }
   })
 
@@ -149,21 +159,24 @@ export function createSeed() {
     const worked = status !== 'Absent'
     // Today's shift may still be running, in which case there is no check-out yet.
     const overnight = shift.end < shift.start
+    // Some full days run 1 to 3 hours over the 8-hour shift.
+    const overtime = !isToday && status === 'Present' && rand() < 0.18 ? int(1, 3) : 0
     const finished = !isToday || (!overnight && nowTime() >= shift.end)
     attendance.push({
       id: `A${pad(attendance.length + 1, 4)}`,
       workerId: deployment.workerId, requirementId: req.id, companyId: req.companyId, date, rate: req.rate, status,
       checkIn: worked ? shiftTime(shift.start, isToday ? 0 : int(-12, 14)) : null,
-      checkOut: worked && finished ? shiftTime(shift.end, status === 'Half-day' ? -240 : isToday ? 0 : int(0, 15)) : null,
+      checkOut: worked && finished ? shiftTime(shift.end, status === 'Half-day' ? -240 : isToday ? 0 : overtime * 60 + int(0, 15)) : null,
+      overtime,
       geo: worked ? (rand() < 0.1 ? 'Outside' : 'Inside') : null,
       selfie: worked && rand() > 0.06,
       approval, disputeReason: '', invoiceId: null, payoutId: null,
     })
   }
 
-  // Four finished weeks give the invoices and payslips some history (Sunday is the weekly off).
+  // Finished weeks give the invoices and payslips some history (Sunday is the weekly off).
   const worksOn = (d, date) => date >= d.startDate && date <= d.endDate && d.status !== 'Replaced'
-  for (let offset = -28; offset < 0; offset++) {
+  for (let offset = -7 * HISTORY_WEEKS; offset < 0; offset++) {
     const date = addDays(thisWeek, offset)
     if (parseISO(date).getDay() === 0) continue
     deployments.filter((d) => worksOn(d, date)).forEach((d) => addRecord(d, date, 'Approved'))
@@ -194,14 +207,14 @@ export function createSeed() {
     addRecord(d, date, date < today && date <= addDays(thisWeek, 1) ? 'Approved' : 'Pending'),
   )
 
-  const settings = { marginPct: DEFAULT_MARGIN_PCT, marginMode: 'invoice' }
+  const settings = { ...DEFAULT_SETTINGS }
   const state = {
     workers, companies, requirements, deployments, attendance, settings,
-    invoices: [], payouts: [], offers: [], complaints: [], activity: [],
+    invoices: [], payouts: [], offers: [], complaints: [], activity: [], notifications: [],
   }
 
   // ---- Invoices ---- last week is left un-invoiced for C01 and C02 so the generator has something to do.
-  for (let week = -4; week <= -1; week++) {
+  for (let week = -HISTORY_WEEKS; week <= -1; week++) {
     const weekStart = addDays(thisWeek, week * 7)
     for (const company of companies) {
       if (week === -1 && ['C01', 'C02'].includes(company.id)) continue
@@ -220,7 +233,7 @@ export function createSeed() {
   }
 
   // ---- Payouts ---- last week is approved but unpaid.
-  for (let week = -4; week <= -2; week++) {
+  for (let week = -HISTORY_WEEKS; week <= -2; week++) {
     const weekStart = addDays(thisWeek, week * 7)
     for (const worker of workers) {
       const slip = pendingPayslip(state, worker.id, weekStart)
@@ -240,6 +253,9 @@ export function createSeed() {
 
   const complaint = (i, data) => ({
     id: `CMP-${pad(i, 3)}`, workerId: null, companyId: null, deploymentId: null, attendanceId: null, resolution: '', ...data,
+    history: ['Open', 'In Progress', 'Resolved']
+      .slice(0, { Open: 1, 'In Progress': 2, Resolved: 3 }[data.status])
+      .map((status, step) => ({ status, at: data.createdAt + step * 9 * 3600000 })),
   })
   state.complaints = [
     complaint(1, { raisedBy: 'Worker', workerId: 'W001', type: 'Payment', subject: 'Overtime not shown in payslip', description: 'I worked two extra hours on Saturday but cannot see it in my payslip.', status: 'Open', createdAt: hoursAgo(20) }),
@@ -250,13 +266,25 @@ export function createSeed() {
   ]
 
   state.activity = [
-    ['worker', 'Kavita Patil uploaded KYC documents', 2],
+    ['worker', 'Kavita Patil uploaded KYC documents', 0.04],
     ['requirement', 'Arogya Multispeciality Hospital posted Main gate security', 9],
     ['complaint', 'Ramesh Kumar raised: Overtime not shown in payslip', 20],
     ['invoice', `Invoice ${state.invoices.at(-1).number} sent to Arogya Multispeciality Hospital`, 27],
     ['worker', 'KYC approved for Selvi Murthy', 46],
     ['payout', 'Weekly payouts released to 11 workers', 70],
   ].map(([type, text, hours], i) => ({ id: `ACT${i}`, type, text, at: hoursAgo(hours) }))
+
+  const lastWeek = addDays(thisWeek, -14)
+  state.notifications = [
+    ['worker', 'W001', 'payslipReady', { week: lastWeek }, '/worker/earnings', 3, false],
+    ['worker', 'W001', 'newOffer', { title: 'Loading and unloading crew' }, '/worker/offers', 5, false],
+    ['worker', 'W001', 'issueResolved', { subject: 'Check-in shown as outside site' }, '/worker/help', 220, true],
+    ['company', 'C01', 'text', { text: 'Your invoice for last week will be ready soon. Please approve any open attendance.' }, '/company/attendance', 4, false],
+    ['company', 'C01', 'text', { text: `Invoice ${state.invoices.filter((i) => i.companyId === 'C01').at(-1).number} is due for payment.` }, '/company/invoices', 30, false],
+    ['admin', null, 'text', { text: '4 workers are waiting for KYC approval.' }, '/admin/workers', 1, false],
+    ['admin', null, 'text', { text: 'Ramesh Kumar raised a payment issue.' }, '/admin/complaints', 20, false],
+    ['admin', null, 'text', { text: 'Last week is approved. Payouts are ready to release.' }, '/admin/payouts', 26, true],
+  ].map(([role, userId, kind, params, to, hours, read], i) => ({ id: `N${i}`, role, userId, kind, params, to, at: hoursAgo(hours), read }))
 
   return state
 }

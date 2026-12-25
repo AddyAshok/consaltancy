@@ -1,58 +1,108 @@
 import { useEffect, useRef, useState } from 'react'
-import { CreditCard } from 'lucide-react'
-import Badge from '../../components/Badge'
-import Button from '../../components/Button'
-import DataTable, { RowActions } from '../../components/DataTable'
-import { FilterSelect } from '../../components/Field'
-import InvoiceModal from '../../components/InvoiceModal'
-import PageHeader from '../../components/PageHeader'
-import { confirm } from '../../store/useConfirm'
-import { toast } from '../../store/useToast'
+import { useSearchParams } from 'react-router-dom'
+import { CreditCard, Receipt } from 'lucide-react'
+import SuccessCheck from '../../components/animations/SuccessCheck'
+import Badge from '../../components/ui/Badge'
+import Button from '../../components/ui/Button'
+import DataTable, { RowActions } from '../../components/ui/DataTable'
+import Details from '../../components/ui/Details'
+import ExportMenu from '../../components/ui/ExportMenu'
+import { FilterSelect } from '../../components/ui/Field'
+import InvoiceModal from '../../components/ui/InvoiceModal'
+import { Modal, Presence } from '../../components/ui/Modal'
+import PageHeader from '../../components/ui/PageHeader'
 import { formatDate, formatWeek } from '../../utils/dates'
+import { downloadReceipt } from '../../utils/downloads'
 import { formatINR2 } from '../../utils/format'
 import { byId } from '../../utils/selectors'
 import { useCompany } from './useCompany'
 
-export default function Invoices() {
-  const { state, invoices } = useCompany()
-  const [status, setStatus] = useState('')
-  const [openId, setOpenId] = useState(null)
-  const [payingId, setPayingId] = useState(null)
+function ReceiptButton({ invoice, size, variant = 'secondary' }) {
+  const { company } = useCompany()
+  const [busy, setBusy] = useState(false)
+  const download = async () => {
+    setBusy(true)
+    await downloadReceipt(invoice, company)
+    setBusy(false)
+  }
+  return <Button size={size} variant={variant} icon={Receipt} loading={busy} onClick={download}>Receipt</Button>
+}
+
+function PaymentModal({ invoice, onClose }) {
+  const { state } = useCompany()
+  const [processing, setProcessing] = useState(false)
   const timer = useRef()
   useEffect(() => () => clearTimeout(timer.current), [])
-
-  const pay = async (invoice) => {
-    const ok = await confirm({
-      title: `Pay ${invoice.number}?`,
-      message: `${formatINR2(invoice.total)} will be marked as paid. This is a simulation; no money moves.`,
-      confirmLabel: `Pay ${formatINR2(invoice.total)}`,
-      danger: false,
-    })
-    if (!ok) return
-    setPayingId(invoice.id)
+  const paid = invoice.status === 'Paid'
+  const pay = () => {
+    setProcessing(true)
     timer.current = setTimeout(() => {
       state.setInvoiceStatus(invoice.id, 'Paid')
-      setPayingId(null)
-      toast.success(`Payment successful: ${invoice.number}`)
-    }, 900)
+      setProcessing(false)
+    }, 1200)
   }
-  const payButton = (invoice, size) => (
-    <Button size={size} icon={CreditCard} disabled={payingId !== null} onClick={() => pay(invoice)}>
-      {payingId === invoice.id ? 'Processing…' : 'Pay now'}
-    </Button>
+  return (
+    <Modal
+      title={paid ? 'Payment complete' : `Pay ${invoice.number}`}
+      size="sm"
+      onClose={onClose}
+      footer={
+        paid ? (
+          <><ReceiptButton invoice={invoice} /><Button onClick={onClose}>Done</Button></>
+        ) : (
+          <>
+            <Button variant="secondary" disabled={processing} onClick={onClose}>Cancel</Button>
+            <Button icon={CreditCard} loading={processing} onClick={pay}>{processing ? 'Processing…' : `Pay ${formatINR2(invoice.total)}`}</Button>
+          </>
+        )
+      }
+    >
+      {paid ? (
+        <div className="flex flex-col items-center py-4 text-center" role="status">
+          <SuccessCheck />
+          <p className="mt-4 text-2xl font-bold">{formatINR2(invoice.total)} paid</p>
+          <p className="mt-1 text-muted">Thank you. {invoice.number} is settled.</p>
+        </div>
+      ) : (
+        <>
+          <Details items={[['Amount', formatINR2(invoice.total)], ['Due date', formatDate(invoice.dueDate)], ['Service week', formatWeek(invoice.weekStart)], ['Pay from', 'Demo account']]} />
+          <p className="mt-5 text-sm text-muted">This is a simulation. No money will move.</p>
+        </>
+      )}
+    </Modal>
   )
-  const opened = byId(invoices, openId)
+}
+
+export default function Invoices() {
+  const { invoices } = useCompany()
+  const [status, setStatus] = useState('')
+  const [params, setParams] = useSearchParams()
+  const [payingId, setPayingId] = useState(null)
+  const setOpenId = (id) => setParams(id ? { open: id } : {})
+  const opened = byId(invoices, params.get('open'))
+  const paying = byId(invoices, payingId)
 
   return (
     <>
-      <PageHeader title="Invoices" description="Each invoice covers one week of approved attendance." />
+      <PageHeader title="Invoices" description="One invoice for each week of attendance you approved.">
+        <ExportMenu
+          name="invoices" title="Invoices" rows={invoices}
+          columns={[
+            { header: 'Invoice', value: (i) => i.number }, { header: 'Week starting', value: (i) => i.weekStart }, { header: 'Issued', value: (i) => i.issueDate }, { header: 'Due', value: (i) => i.dueDate },
+            { header: 'GST', value: (i) => i.gst }, { header: 'Total', value: (i) => i.total }, { header: 'Status', value: (i) => i.status },
+          ]}
+        />
+      </PageHeader>
       <DataTable
         rows={invoices.filter((i) => !status || i.status === status)}
         onRowClick={(i) => setOpenId(i.id)}
         searchPlaceholder="Search invoices"
         initialSort={{ key: 'number', desc: true }}
         filters={<FilterSelect label="Status" value={status} onChange={setStatus} options={['Pending', 'Paid']} />}
-        empty={{ title: 'No invoices found', message: 'Invoices appear here once the admin bills an approved week.' }}
+        empty={{
+          title: status ? `No ${status.toLowerCase()} invoices` : 'No invoices yet', message: 'Your first invoice arrives after a week of approved attendance.',
+          action: status && <Button variant="secondary" onClick={() => setStatus('')}>Show all invoices</Button>,
+        }}
         columns={[
           { key: 'number', header: 'Invoice', render: (i) => <span className="font-medium whitespace-nowrap">{i.number}</span> },
           { key: 'weekStart', header: 'Service week', render: (i) => <span className="whitespace-nowrap">{formatWeek(i.weekStart)}</span> },
@@ -64,13 +114,21 @@ export default function Invoices() {
             render: (i) => (
               <RowActions>
                 <Button size="sm" variant="secondary" onClick={() => setOpenId(i.id)}>View</Button>
-                {i.status === 'Pending' && payButton(i, 'sm')}
+                {i.status === 'Pending' ? <Button size="sm" icon={CreditCard} onClick={() => setPayingId(i.id)}>Pay now</Button> : <ReceiptButton size="sm" invoice={i} />}
               </RowActions>
             ),
           },
         ]}
       />
-      {opened && <InvoiceModal invoice={opened} onClose={() => setOpenId(null)} actions={opened.status === 'Pending' && payButton(opened)} />}
+      <Presence>
+        {opened && (
+          <InvoiceModal
+            key={opened.id} invoice={opened} onClose={() => setOpenId(null)}
+            actions={opened.status === 'Pending' ? <Button icon={CreditCard} onClick={() => setPayingId(opened.id)}>Pay now</Button> : <ReceiptButton invoice={opened} />}
+          />
+        )}
+      </Presence>
+      <Presence>{paying && <PaymentModal key="pay" invoice={paying} onClose={() => setPayingId(null)} />}</Presence>
     </>
   )
 }

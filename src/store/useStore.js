@@ -5,7 +5,7 @@ import { createSeed } from '../data/seed'
 import { nextRating, requirementStatus } from '../utils/calculations'
 import { addDays, isInWeek, nowTime, todayISO } from '../utils/dates'
 import {
-  activeDeployment, activeFor, byId, hasVacancy, invoiceDraft, isApprovable, isLocked, openRecord, pendingPayslip, recordFor,
+  activeDeployment, activeFor, byId, hasVacancy, invoiceDraft, isApprovable, isLocked, isMine, openRecord, pendingPayslip, recordFor,
 } from '../utils/selectors'
 
 const STORAGE_KEY = 'workforce-connect'
@@ -17,6 +17,13 @@ const withActivity = (state, type, text) => ({
   ...state,
   activity: [{ id: uid('ACT'), type, text, at: Date.now() }, ...state.activity].slice(0, 50),
 })
+
+/** kind 'text' shows params.text; other kinds are translated in utils/i18n.js. userId null reaches the whole role. */
+const notify = (state, role, userId, kind, params, to) => ({
+  ...state,
+  notifications: [{ id: uid('N'), role, userId, kind, params, to, at: Date.now(), read: false }, ...state.notifications].slice(0, 80),
+})
+const notifyAdmin = (state, text, to) => notify(state, 'admin', null, 'text', { text }, to)
 
 const syncStatuses = (state) => ({
   ...state,
@@ -67,10 +74,14 @@ const closeExpired = (state) =>
     .filter((r) => r.status !== 'Closed' && r.endDate < todayISO())
     .reduce((s, r) => closeRequirement(s, r.id), state)
 
+const moveComplaint = (c, status, resolution) => ({
+  ...c, status, resolution, history: [...c.history, { status, at: Date.now() }],
+})
+
 /** Approving or correcting a record also settles the dispute raised against it. */
 const settleDispute = (complaints, attendanceIds, resolution) =>
   complaints.map((c) =>
-    c.attendanceId && attendanceIds.includes(c.attendanceId) && c.status !== 'Resolved' ? { ...c, status: 'Resolved', resolution } : c,
+    c.attendanceId && attendanceIds.includes(c.attendanceId) && c.status !== 'Resolved' ? moveComplaint(c, 'Resolved', resolution) : c,
   )
 
 const addComplaint = (state, data) => ({
@@ -79,7 +90,7 @@ const addComplaint = (state, data) => ({
     {
       id: `CMP-${String(nextNumber(state.complaints, 'id')).padStart(3, '0')}`,
       workerId: null, companyId: null, deploymentId: null, attendanceId: null, resolution: '',
-      status: 'Open', createdAt: Date.now(), ...data,
+      status: 'Open', createdAt: Date.now(), history: [{ status: 'Open', at: Date.now() }], ...data,
     },
     ...state.complaints,
   ],
@@ -91,22 +102,41 @@ export const useStore = create(
       ...createSeed(),
       session: null,
       theme: 'light',
+      language: 'en',
+      sidebarCollapsed: false,
 
       login: (role, userId = null) => set({ session: { role, userId } }),
       logout: () => set({ session: null }),
       toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
+      setLanguage: (language) => set({ language }),
+      toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       resetDemo: () => set(createSeed()),
+      markRead: (id) => set((s) => ({ notifications: patch(s.notifications, id, { read: true }) })),
+      markAllRead: () =>
+        set((s) => ({ notifications: s.notifications.map((n) => (isMine(s.session, n) ? { ...n, read: true } : n)) })),
       updateSettings: (settings) => set((s) => ({ settings: { ...s.settings, ...settings } })),
 
       // ---- Workers ----
-      setKyc: (workerId, kyc) =>
-        set((s) =>
-          withActivity(
-            { ...s, workers: patch(s.workers, workerId, { kyc }) },
-            'worker',
-            `KYC ${kyc === 'Verified' ? 'approved' : 'rejected'} for ${byId(s.workers, workerId).name}`,
-          ),
-        ),
+      setKyc: (ids, kyc) =>
+        set((s) => {
+          const approved = kyc === 'Verified'
+          const workers = s.workers.map((w) =>
+            ids.includes(w.id)
+              ? {
+                  ...w,
+                  kyc,
+                  // Approving KYC also clears the documents that were waiting for review.
+                  documents: approved ? w.documents.map((d) => (d.status === 'Pending' ? { ...d, status: 'Verified' } : d)) : w.documents,
+                }
+              : w,
+          )
+          const who = ids.length === 1 ? byId(s.workers, ids[0]).name : `${ids.length} workers`
+          const next = ids.reduce(
+            (acc, id) => notify(acc, 'worker', id, approved ? 'kycApproved' : 'kycRejected', {}, '/worker/profile'),
+            { ...s, workers },
+          )
+          return withActivity(next, 'worker', `KYC ${approved ? 'approved' : 'rejected'} for ${who}`)
+        }),
       updateWorker: (workerId, changes) => set((s) => ({ workers: patch(s.workers, workerId, changes) })),
       setAvailability: (workerId, availability) => {
         if (activeDeployment(get(), workerId)) return { error: 'You are on an active assignment, so your status stays Busy.' }
@@ -120,7 +150,7 @@ export const useStore = create(
             {
               ...s,
               workers: patch(s.workers, workerId, {
-                documents: worker.documents.map((d) => (d.type === type ? { ...d, fileName } : d)),
+                documents: worker.documents.map((d) => (d.type === type ? { ...d, fileName, status: 'Pending' } : d)),
                 // New papers after a rejection put the worker back in the review queue.
                 kyc: worker.kyc === 'Rejected' ? 'Pending' : worker.kyc,
               }),
@@ -142,11 +172,9 @@ export const useStore = create(
       postRequirement: (data) =>
         set((s) => {
           const id = `R${String(Math.max(0, ...s.requirements.map((r) => Number(r.id.slice(1)))) + 1).padStart(3, '0')}`
-          return withActivity(
-            { ...s, requirements: [{ ...data, id, status: 'Open', createdAt: Date.now() }, ...s.requirements] },
-            'requirement',
-            `${byId(s.companies, data.companyId).name} posted ${data.title}`,
-          )
+          const text = `${byId(s.companies, data.companyId).name} posted ${data.title}`
+          const next = { ...s, requirements: [{ ...data, id, status: 'Open', createdAt: Date.now() }, ...s.requirements] }
+          return withActivity(notifyAdmin(next, `${text}.`, `/admin/requirements?open=${id}`), 'requirement', text)
         }),
       closeRequirement: (id) =>
         set((s) => withActivity(closeRequirement(s, id), 'requirement', `${byId(s.requirements, id).title} closed`)),
@@ -157,7 +185,10 @@ export const useStore = create(
         if (worker.kyc !== 'Verified') return { error: `${worker.name} needs verified KYC before deployment.` }
         if (activeDeployment(s, workerId)) return { error: `${worker.name} is already deployed.` }
         if (!hasVacancy(s, requirement)) return { error: 'This requirement is already filled.' }
-        set(withActivity(startDeployment(s, workerId, requirement), 'requirement', `${worker.name} assigned to ${requirement.title}`))
+        let next = startDeployment(s, workerId, requirement)
+        next = notify(next, 'worker', workerId, 'assigned', { title: requirement.title }, '/worker')
+        next = notify(next, 'company', requirement.companyId, 'text', { text: `${worker.name} is assigned to ${requirement.title}.` }, '/company/requirements')
+        set(withActivity(next, 'requirement', `${worker.name} assigned to ${requirement.title}`))
         return {}
       },
       endDeployment: (deploymentId, status) =>
@@ -191,7 +222,10 @@ export const useStore = create(
           return { error: 'This worker already has a pending offer for the job.' }
         set(
           withActivity(
-            { ...s, offers: [{ id: uid('O'), workerId, requirementId, status: 'Pending', createdAt: Date.now() }, ...s.offers] },
+            notify(
+              { ...s, offers: [{ id: uid('O'), workerId, requirementId, status: 'Pending', createdAt: Date.now() }, ...s.offers] },
+              'worker', workerId, 'newOffer', { title: byId(s.requirements, requirementId).title }, '/worker/offers',
+            ),
             'requirement',
             `Offer sent to ${byId(s.workers, workerId).name} for ${byId(s.requirements, requirementId).title}`,
           ),
@@ -209,6 +243,7 @@ export const useStore = create(
         const current = activeDeployment(s, worker.id)
         if (current) s = endDeployment(s, current.id)
         s = startDeployment({ ...s, offers: patch(s.offers, offerId, { status: 'Accepted' }) }, worker.id, requirement)
+        s = notifyAdmin(s, `${worker.name} accepted ${requirement.title}.`, `/admin/requirements?open=${requirement.id}`)
         set(withActivity(s, 'requirement', `${worker.name} accepted ${requirement.title}`))
         return {}
       },
@@ -241,7 +276,7 @@ export const useStore = create(
                 ...s.attendance,
                 {
                   id: uid('A'), workerId, requirementId: requirement.id, companyId: requirement.companyId, date: today, rate: requirement.rate,
-                  status: 'Present', checkIn: time, checkOut: null, geo, selfie: true,
+                  status: 'Present', checkIn: time, checkOut: null, overtime: 0, geo, selfie: true,
                   approval: 'Pending', disputeReason: '', invoiceId: null, payoutId: null,
                 },
               ],
@@ -252,14 +287,14 @@ export const useStore = create(
         )
         return { time }
       },
-      checkOut: (workerId, status) => {
+      checkOut: (workerId, status, overtime = 0) => {
         const s = get()
         const record = openRecord(s, workerId)
         if (!record) return { error: 'You are not checked in.' }
         const time = nowTime()
         set(
           withActivity(
-            { ...s, attendance: patch(s.attendance, record.id, { checkOut: time, status }) },
+            { ...s, attendance: patch(s.attendance, record.id, { checkOut: time, status, overtime: status === 'Present' ? overtime : 0 }) },
             'attendance',
             `${byId(s.workers, workerId).name} checked out`,
           ),
@@ -291,7 +326,7 @@ export const useStore = create(
           const worked = status !== 'Absent'
           return {
             attendance: patch(s.attendance, id, {
-              status, approval: 'Approved', disputeReason: '',
+              status, approval: 'Approved', disputeReason: '', overtime: status === 'Present' ? record.overtime : 0,
               checkIn: worked ? record.checkIn ?? shift.start : null,
               checkOut: worked ? record.checkOut ?? shift.end : null,
               geo: worked ? record.geo ?? 'Inside' : null,
@@ -329,17 +364,25 @@ export const useStore = create(
         const ids = new Set(records.map((r) => r.id))
         set(
           withActivity(
-            {
-              ...s,
-              invoices: [...s.invoices, invoice],
-              attendance: s.attendance.map((r) => (ids.has(r.id) ? { ...r, invoiceId: invoice.id } : r)),
-            },
+            notify(
+              {
+                ...s,
+                invoices: [...s.invoices, invoice],
+                attendance: s.attendance.map((r) => (ids.has(r.id) ? { ...r, invoiceId: invoice.id } : r)),
+              },
+              'company', companyId, 'text', { text: `Invoice ${invoice.number} is ready.` }, `/company/invoices?open=${invoice.id}`,
+            ),
             'invoice',
             `Invoice ${invoice.number} sent to ${company.name}`,
           ),
         )
         return { invoice }
       },
+      remindInvoice: (id) =>
+        set((s) => {
+          const invoice = byId(s.invoices, id)
+          return notify(s, 'company', invoice.companyId, 'text', { text: `Reminder: invoice ${invoice.number} is waiting for payment.` }, `/company/invoices?open=${id}`)
+        }),
       setInvoiceStatus: (id, status) =>
         set((s) =>
           withActivity(
@@ -356,11 +399,11 @@ export const useStore = create(
         const payoutOf = new Map(slips.flatMap((slip, i) => slip.recordIds.map((id) => [id, payouts[i].id])))
         set(
           withActivity(
-            {
+            payouts.reduce((acc, p) => notify(acc, 'worker', p.workerId, 'payslipReady', { week: weekStart }, '/worker/earnings'), {
               ...s,
               payouts: [...s.payouts, ...payouts],
               attendance: s.attendance.map((r) => (payoutOf.has(r.id) ? { ...r, payoutId: payoutOf.get(r.id) } : r)),
-            },
+            }),
             'payout',
             slips.length === 1 ? `Payout released to ${byId(s.workers, slips[0].workerId).name}` : `Payouts released to ${slips.length} workers`,
           ),
@@ -370,13 +413,28 @@ export const useStore = create(
 
       // ---- Complaints ----
       raiseComplaint: (data) =>
-        set((s) => withActivity(addComplaint(s, data), 'complaint', `New ${data.type.toLowerCase()} request: ${data.subject}`)),
+        set((s) => {
+          const text = `New ${data.type.toLowerCase()} request: ${data.subject}`
+          return withActivity(notifyAdmin(addComplaint(s, data), text, '/admin/complaints'), 'complaint', text)
+        }),
       setComplaintStatus: (id, status, resolution = '') =>
-        set((s) => withActivity({ ...s, complaints: patch(s.complaints, id, { status, resolution }) }, 'complaint', `${id} marked ${status}`)),
+        set((s) => {
+          const c = byId(s.complaints, id)
+          let next = { ...s, complaints: s.complaints.map((x) => (x.id === id ? moveComplaint(x, status, resolution) : x)) }
+          if (status === 'Resolved') {
+            next =
+              c.raisedBy === 'Worker'
+                ? notify(next, 'worker', c.workerId, 'issueResolved', { subject: c.subject }, '/worker/help')
+                : notify(next, 'company', c.companyId, 'text', { text: `Resolved: ${c.subject}` }, '/company/requirements')
+          }
+          return withActivity(next, 'complaint', `${id} marked ${status}`)
+        }),
     }),
     {
       name: STORAGE_KEY,
-      version: 1,
+      version: 2,
+      // The data shape changed (overtime, HRA, notifications), so older demo data is replaced by a fresh seed.
+      migrate: ({ session, theme }) => ({ session, theme }),
       merge: (saved, current) => (saved ? closeExpired({ ...current, ...saved }) : current),
     },
   ),

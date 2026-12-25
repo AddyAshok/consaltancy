@@ -1,76 +1,109 @@
-import { Gift } from 'lucide-react'
-import Badge from '../../components/Badge'
-import Button from '../../components/Button'
-import Card from '../../components/Card'
-import Details from '../../components/Details'
-import EmptyState from '../../components/EmptyState'
-import PageHeader from '../../components/PageHeader'
+import { useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import { Check, Gift, X } from 'lucide-react'
+import Badge from '../../components/ui/Badge'
+import Button from '../../components/ui/Button'
+import Card from '../../components/ui/Card'
+import Details from '../../components/ui/Details'
+import EmptyState from '../../components/ui/EmptyState'
+import PageHeader from '../../components/ui/PageHeader'
 import { shiftLabel } from '../../data/constants'
 import { confirm } from '../../store/useConfirm'
 import { toast, toastResult } from '../../store/useToast'
 import { formatDate } from '../../utils/dates'
 import { formatINR } from '../../utils/format'
+import { distanceKm } from '../../utils/matching'
 import { byId, hasVacancy } from '../../utils/selectors'
 import { useWorker } from './useWorker'
 
+const SWIPE_DISTANCE = 110
+
+/** The card slides over a green and red backing; past the threshold it counts as an answer. */
+function Swipeable({ enabled, onRight, onLeft, children }) {
+  if (!enabled) return children
+  return (
+    <div className="relative overflow-hidden rounded-2xl">
+      <div className="absolute inset-px flex items-center justify-between rounded-2xl bg-linear-to-r from-[#15803d] from-50% to-[#b3282d] to-50% px-6 text-white" aria-hidden>
+        <Check size={32} /><X size={32} />
+      </div>
+      <motion.div
+        drag="x" dragDirectionLock dragSnapToOrigin dragConstraints={{ left: -160, right: 160 }} dragElastic={0.1} className="relative"
+        onDragEnd={(_, { offset }) => {
+          if (offset.x > SWIPE_DISTANCE) onRight()
+          else if (offset.x < -SWIPE_DISTANCE) onLeft()
+        }}
+      >
+        {children}
+      </motion.div>
+    </div>
+  )
+}
+
 export default function JobOffers() {
-  const { state, worker, requirement: current } = useWorker()
+  const { t, state, worker, requirement: current } = useWorker()
+  const navigate = useNavigate()
   const offers = state.offers
     .filter((o) => o.workerId === worker.id)
     .sort((a, b) => (b.status === 'Pending') - (a.status === 'Pending') || b.createdAt - a.createdAt)
+  const canAnswer = (o) => o.status === 'Pending' && hasVacancy(state, byId(state.requirements, o.requirementId))
 
   const accept = async (offer, requirement) => {
     if (current) {
-      const ok = await confirm({
-        title: 'Switch assignment?',
-        message: `Accepting ends your current job, ${current.title}, today.`,
-        confirmLabel: 'Accept and switch',
-      })
+      const ok = await confirm({ title: t('switchTitle'), message: t('switchText', { title: current.title }), confirmLabel: t('switchOk'), cancelLabel: t('cancel') })
       if (!ok) return
     }
-    toastResult(state.acceptOffer(offer.id), `You are assigned to ${requirement.title}`)
+    toastResult(state.acceptOffer(offer.id), t('assignedTo', { title: requirement.title }))
   }
-  const reject = async (offer) => {
-    const ok = await confirm({ title: 'Reject this offer?', message: 'The job will be offered to someone else.', confirmLabel: 'Reject offer' })
+  const decline = async (offer) => {
+    const ok = await confirm({ title: t('declineTitle'), message: t('declineText'), confirmLabel: t('decline'), cancelLabel: t('cancel') })
     if (!ok) return
     state.rejectOffer(offer.id)
-    toast.success('Offer rejected')
+    toast.success(t('offerDeclined'))
   }
 
   return (
     <>
-      <PageHeader title="Job offers" />
+      <PageHeader title={t('jobOffers')} description={offers.some(canAnswer) ? t('swipeHint') : undefined} />
       {offers.length ? (
         <div className="space-y-4">
-          {offers.map((o) => {
+          {offers.map((o, i) => {
             const r = byId(state.requirements, o.requirementId)
-            const pending = o.status === 'Pending'
-            const available = hasVacancy(state, r)
+            const open = canAnswer(o)
+            const status = o.status === 'Rejected' ? 'Declined' : o.status === 'Pending' && !open ? 'Position filled' : o.status
             return (
-              <Card key={o.id}>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-semibold">{r.title}</p>
-                    <p className="text-sm text-muted">{byId(state.companies, r.companyId).name}</p>
-                  </div>
-                  <Badge status={pending && !available ? 'Position filled' : o.status} />
-                </div>
-                <p className="mt-3 text-2xl font-bold">{formatINR(r.rate)} <span className="text-sm font-normal text-muted">per day</span></p>
-                <div className="mt-4">
-                  <Details items={[['Location', `${r.site}, ${r.city}`], ['Shift', shiftLabel(r.shift)], ['Starts', formatDate(r.startDate)], ['Ends', formatDate(r.endDate)]]} />
-                </div>
-                {pending && available && (
-                  <div className="mt-5 grid grid-cols-2 gap-3">
-                    <Button variant="secondary" className="h-12" onClick={() => reject(o)}>Reject</Button>
-                    <Button className="h-12" onClick={() => accept(o, r)}>Accept</Button>
-                  </div>
-                )}
-              </Card>
+              <div key={o.id} className="rise" style={{ '--i': i }}>
+                <Swipeable enabled={open} onRight={() => accept(o, r)} onLeft={() => decline(o)}>
+                  <Card>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold">{r.title}</p>
+                        <p className="text-sm text-muted">{byId(state.companies, r.companyId).name}</p>
+                      </div>
+                      <Badge status={status}>{t(status)}</Badge>
+                    </div>
+                    <p className="mt-3 text-3xl font-bold">{formatINR(r.rate)} <span className="text-sm font-normal text-muted">{t('perDay')}</span></p>
+                    <div className="mt-5">
+                      <Details
+                        items={[
+                          [t('distance'), t('kmAway', { n: distanceKm(worker, r) })], [t('shift'), shiftLabel(r.shift)],
+                          [t('location'), `${r.site}, ${r.city}`], [t('dates'), `${formatDate(r.startDate)} – ${formatDate(r.endDate)}`],
+                        ]}
+                      />
+                    </div>
+                    {open && (
+                      <div className="mt-6 grid grid-cols-2 gap-3">
+                        <Button variant="secondary" icon={X} className="h-12" onClick={() => decline(o)}>{t('decline')}</Button>
+                        <Button icon={Check} className="h-12" onClick={() => accept(o, r)}>{t('accept')}</Button>
+                      </div>
+                    )}
+                  </Card>
+                </Swipeable>
+              </div>
             )
           })}
         </div>
       ) : (
-        <Card><EmptyState icon={Gift} title="No offers yet" message="Keep your skills, city and availability up to date to get matched." /></Card>
+        <Card><EmptyState icon={Gift} title={t('noOffers')} message={t('noOffersHelp')} action={<Button onClick={() => navigate('/worker/profile')}>{t('updateProfile')}</Button>} /></Card>
       )}
     </>
   )

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import ConfirmDialog from './components/ConfirmDialog'
-import Toaster from './components/Toaster'
+import { MotionConfig } from 'framer-motion'
+import ConfirmDialog from './components/ui/ConfirmDialog'
+import Toaster from './components/ui/Toaster'
 import AppRoutes from './routes/AppRoutes'
 import { useStore } from './store/useStore'
 
@@ -11,10 +12,10 @@ export default function App() {
   }, [theme])
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <AppRoutes />
       <ConfirmDialog />
       <Toaster />
-    </>
+    </MotionConfig>
   )
 }

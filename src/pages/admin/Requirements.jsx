@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { MapPin, UserPlus, Wrench } from 'lucide-react'
-import Badge from '../../components/Badge'
-import Button from '../../components/Button'
-import DataTable, { RowActions } from '../../components/DataTable'
-import Details from '../../components/Details'
-import EmptyState from '../../components/EmptyState'
-import { FilterSelect } from '../../components/Field'
-import { Drawer } from '../../components/Modal'
-import PageHeader from '../../components/PageHeader'
-import { Rating } from '../../components/StarRating'
-import WorkerName from '../../components/WorkerName'
+import Badge from '../../components/ui/Badge'
+import Button from '../../components/ui/Button'
+import DataTable, { RowActions } from '../../components/ui/DataTable'
+import Details from '../../components/ui/Details'
+import EmptyState from '../../components/ui/EmptyState'
+import { FilterSelect } from '../../components/ui/Field'
+import ExportMenu from '../../components/ui/ExportMenu'
+import { Drawer, Presence } from '../../components/ui/Modal'
+import PageHeader from '../../components/ui/PageHeader'
+import { Rating } from '../../components/ui/StarRating'
+import WorkerName from '../../components/ui/WorkerName'
 import { shiftLabel } from '../../data/constants'
 import { confirm } from '../../store/useConfirm'
 import { useStore } from '../../store/useStore'
@@ -20,18 +21,28 @@ import { formatINR, plural } from '../../utils/format'
 import { suggestWorkers } from '../../utils/matching'
 import { assignedTo, byId, hasVacancy } from '../../utils/selectors'
 
-function Suggestion({ match, requirement }) {
+function Suggestion({ match, requirement, index }) {
   const { offers, assignWorker, sendOffer } = useStore()
-  const { worker, skillMatch, locationMatch, score } = match
+  const { worker, skillMatch, distance, score } = match
   const verified = worker.kyc === 'Verified'
   const offered = offers.some((o) => o.workerId === worker.id && o.requirementId === requirement.id && o.status === 'Pending')
 
+  const assign = async () => {
+    const ok = await confirm({
+      title: `Assign ${worker.name}?`,
+      message: `They will join ${requirement.title} at ${requirement.site}, and both the worker and the client will be notified.`,
+      confirmLabel: 'Assign worker',
+      danger: false,
+    })
+    if (ok) toastResult(assignWorker(worker.id, requirement.id), `${worker.name} assigned`)
+  }
+
   return (
-    <li className="py-4">
+    <li className="rise py-4" style={{ '--i': index }}>
       <div className="flex items-start justify-between gap-3">
         <WorkerName name={worker.name} sub={`${worker.skills.join(', ')}, ${worker.experience} yr`} />
         <span className="text-right">
-          <span className="block text-lg leading-tight font-bold">{score}%</span>
+          <span className={`block text-lg leading-tight font-bold ${score >= 80 ? 'text-success' : ''}`}>{score}%</span>
           <span className="text-xs text-muted">match</span>
         </span>
       </div>
@@ -39,13 +50,14 @@ function Suggestion({ match, requirement }) {
         <Badge tone={{ primary: 'green', secondary: 'amber', none: 'grey' }[skillMatch]}>
           {{ primary: 'Primary skill', secondary: 'Secondary skill', none: 'Different skill' }[skillMatch]}
         </Badge>
-        <Badge tone={locationMatch ? 'green' : 'grey'}>{locationMatch ? 'Same city' : worker.city}</Badge>
+        <Badge tone={distance < 25 ? 'green' : 'grey'}>{distance} km away</Badge>
         {!verified && <Badge status={worker.kyc}>KYC {worker.kyc.toLowerCase()}</Badge>}
         <Rating value={worker.rating} />
         <span className="ml-auto flex gap-1.5">
           <Button
             size="sm"
             variant="secondary"
+            simulate
             disabled={!verified || offered}
             onClick={() => toastResult(sendOffer(worker.id, requirement.id), `Offer sent to ${worker.name}`)}
           >
@@ -56,7 +68,7 @@ function Suggestion({ match, requirement }) {
             icon={UserPlus}
             disabled={!verified}
             title={verified ? undefined : 'KYC must be verified first'}
-            onClick={() => toastResult(assignWorker(worker.id, requirement.id), `${worker.name} assigned`)}
+            onClick={assign}
           >
             Assign
           </Button>
@@ -75,13 +87,14 @@ function RequirementDrawer({ requirement, onClose }) {
 
   const release = async (deployment, name) => {
     const ok = await confirm({
-      title: `Release ${name}?`,
-      message: 'This ends the assignment today and reopens the position. Recorded attendance is kept.',
-      confirmLabel: 'Release worker',
+      title: `Remove ${name}?`,
+      message: 'They will be removed from this requirement today and the position will reopen. Their recorded attendance is kept.',
+      confirmLabel: 'Remove worker',
+      cancelLabel: 'Keep worker',
     })
     if (!ok) return
     state.endDeployment(deployment.id)
-    toast.success(`${name} released`)
+    toast.success(`${name} removed`)
   }
   const close = async () => {
     const ok = await confirm({
@@ -123,7 +136,7 @@ function RequirementDrawer({ requirement, onClose }) {
             return (
               <li key={d.id} className="flex items-center justify-between gap-3 py-3">
                 <WorkerName name={worker.name} sub={`Since ${formatDate(d.startDate)}`} />
-                {!closed && <Button size="sm" variant="dangerGhost" onClick={() => release(d, worker.name)}>Release</Button>}
+                {!closed && <Button size="sm" variant="dangerGhost" onClick={() => release(d, worker.name)}>Remove</Button>}
               </li>
             )
           })}
@@ -139,9 +152,9 @@ function RequirementDrawer({ requirement, onClose }) {
             <p className="mt-2 text-sm text-muted">All positions are filled.</p>
           ) : suggestions.length ? (
             <>
-              <p className="mt-1 text-sm text-muted">Available workers ranked by skill, then city, then rating.</p>
+              <p className="mt-1 text-sm text-muted">Available workers ranked by skill, distance and rating.</p>
               <ul className="divide-y">
-                {suggestions.map((m) => <Suggestion key={m.worker.id} match={m} requirement={requirement} />)}
+                {suggestions.map((m, i) => <Suggestion key={m.worker.id} index={i} match={m} requirement={requirement} />)}
               </ul>
             </>
           ) : (
@@ -190,7 +203,16 @@ export default function Requirements() {
 
   return (
     <>
-      <PageHeader title="Requirements and matching" description="Fill client positions from the workers who are available now." />
+      <PageHeader title="Requirements and matching" description="Fill client positions from the workers who are available now.">
+        <ExportMenu
+          name="requirements" title="Requirements" rows={rows}
+          columns={[
+            { header: 'ID', value: (r) => r.id }, { header: 'Requirement', value: (r) => r.title }, { header: 'Company', value: (r) => byId(state.companies, r.companyId).name },
+            { header: 'Skill', value: (r) => r.skill }, { header: 'City', value: (r) => r.city }, { header: 'Shift', value: (r) => r.shift }, { header: 'Rate', value: (r) => r.rate },
+            { header: 'Needed', value: (r) => r.needed }, { header: 'Assigned', value: (r) => assignedTo(state, r).length }, { header: 'Status', value: (r) => r.status },
+          ]}
+        />
+      </PageHeader>
       <DataTable
         columns={columns}
         rows={rows}
@@ -204,7 +226,7 @@ export default function Requirements() {
           </>
         }
       />
-      {selected && <RequirementDrawer requirement={selected} onClose={() => setParams({})} />}
+      <Presence>{selected && <RequirementDrawer key={selected.id} requirement={selected} onClose={() => setParams({})} />}</Presence>
     </>
   )
 }

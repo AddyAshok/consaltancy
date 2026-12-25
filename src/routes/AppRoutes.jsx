@@ -1,9 +1,11 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout'
-import Login from '../pages/Login'
 import { useStore } from '../store/useStore'
 import { ROLES } from './roles'
+
+const Landing = lazy(() => import('../pages/landing/Landing'))
+const Login = lazy(() => import('../pages/auth/Login'))
 
 const PAGES = {
   admin: [
@@ -16,6 +18,7 @@ const PAGES = {
     ['invoices', lazy(() => import('../pages/admin/Invoices'))],
     ['payouts', lazy(() => import('../pages/admin/Payouts'))],
     ['complaints', lazy(() => import('../pages/admin/Complaints'))],
+    ['reports', lazy(() => import('../pages/admin/Reports'))],
     ['settings', lazy(() => import('../pages/admin/Settings'))],
   ],
   company: [
@@ -33,6 +36,7 @@ const PAGES = {
     ['attendance', lazy(() => import('../pages/worker/AttendanceHistory'))],
     ['earnings', lazy(() => import('../pages/worker/Earnings'))],
     ['help', lazy(() => import('../pages/worker/Help'))],
+    ['notifications', lazy(() => import('../pages/worker/Notifications'))],
     ['profile', lazy(() => import('../pages/worker/Profile'))],
   ],
 }
@@ -47,9 +51,11 @@ function RequireRole({ role }) {
 
 export default function AppRoutes() {
   const session = useStore((s) => s.session)
-  const home = session ? ROLES[session.role].home : '/login'
+  const home = session ? ROLES[session.role].home : '/'
   return (
+    <Suspense fallback={<div className="min-h-dvh" />}>
     <Routes>
+      <Route path="/" element={<Landing />} />
       <Route path="/login" element={session ? <Navigate to={home} replace /> : <Login />} />
       {Object.entries(PAGES).map(([role, pages]) => (
         <Route key={role} path={`/${role}`} element={<RequireRole role={role} />}>
@@ -58,5 +64,6 @@ export default function AppRoutes() {
       ))}
       <Route path="*" element={<Navigate to={home} replace />} />
     </Routes>
+    </Suspense>
   )
 }

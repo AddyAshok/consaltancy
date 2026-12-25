@@ -1,15 +1,17 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { FilePlus2 } from 'lucide-react'
-import Badge from '../../components/Badge'
-import Button from '../../components/Button'
-import Card from '../../components/Card'
-import DataTable, { RowActions } from '../../components/DataTable'
-import EmptyState from '../../components/EmptyState'
-import { FilterSelect, Select } from '../../components/Field'
-import InvoiceModal, { InvoiceTotals, LineItems } from '../../components/InvoiceModal'
-import PageHeader from '../../components/PageHeader'
-import WeekPicker from '../../components/WeekPicker'
+import { Link, useSearchParams } from 'react-router-dom'
+import { BellRing, FilePlus2 } from 'lucide-react'
+import Badge from '../../components/ui/Badge'
+import Button, { IconButton } from '../../components/ui/Button'
+import Card from '../../components/ui/Card'
+import DataTable, { RowActions } from '../../components/ui/DataTable'
+import EmptyState from '../../components/ui/EmptyState'
+import { FilterSelect, Select } from '../../components/ui/Field'
+import InvoiceModal, { InvoiceTotals, LineItems } from '../../components/ui/InvoiceModal'
+import ExportMenu from '../../components/ui/ExportMenu'
+import { Presence } from '../../components/ui/Modal'
+import PageHeader from '../../components/ui/PageHeader'
+import WeekPicker from '../../components/ui/WeekPicker'
 import { confirm } from '../../store/useConfirm'
 import { useStore } from '../../store/useStore'
 import { toast, toastResult } from '../../store/useToast'
@@ -23,7 +25,8 @@ export default function Invoices() {
   const [companyId, setCompanyId] = useState(companies[0].id)
   const [week, setWeek] = useState(addDays(weekStartOf(todayISO()), -7))
   const [status, setStatus] = useState('')
-  const [openId, setOpenId] = useState(null)
+  const [params, setParams] = useSearchParams()
+  const setOpenId = (id) => setParams(id ? { open: id } : {})
 
   const draft = invoiceDraft(state, companyId, week)
   const alreadyInvoiced = invoices.some((i) => i.companyId === companyId && i.weekStart === week)
@@ -42,12 +45,24 @@ export default function Invoices() {
     setInvoiceStatus(invoice.id, next)
     toast.success(`${invoice.number} marked ${next.toLowerCase()}`)
   }
-  const opened = byId(invoices, openId)
+  const opened = byId(invoices, params.get('open'))
+  const remind = (invoice) => {
+    state.remindInvoice(invoice.id)
+    toast.success(`Reminder sent to ${companyName(invoice)}`)
+  }
   const statusLabel = (i) => (i.status === 'Paid' ? 'Mark as pending' : 'Mark as paid')
 
   return (
     <>
-      <PageHeader title="Invoicing" description="Invoices are built from approved attendance. Each approved day is billed once." />
+      <PageHeader title="Invoicing" description="Invoices are built from approved attendance. Each approved day is billed once.">
+        <ExportMenu
+          name="invoices" title="Invoices" rows={invoices}
+          columns={[
+            { header: 'Invoice', value: (i) => i.number }, { header: 'Company', value: companyName }, { header: 'Week starting', value: (i) => i.weekStart }, { header: 'Due', value: (i) => i.dueDate },
+            { header: 'Wages', value: (i) => i.subtotal }, { header: 'Margin', value: (i) => i.margin }, { header: 'GST', value: (i) => i.gst }, { header: 'Total', value: (i) => i.total }, { header: 'Status', value: (i) => i.status },
+          ]}
+        />
+      </PageHeader>
       <Card title="Generate invoice">
         <div className="flex flex-wrap items-end gap-3">
           <Select
@@ -58,7 +73,7 @@ export default function Invoices() {
             <span className="mb-1.5 block text-sm font-medium">Week</span>
             <WeekPicker value={week} onChange={setWeek} />
           </div>
-          <Button icon={FilePlus2} className="sm:ml-auto" disabled={!draft.lines.length} onClick={generate}>Generate invoice</Button>
+          <Button simulate icon={FilePlus2} className="sm:ml-auto" disabled={!draft.lines.length} onClick={generate}>Generate invoice</Button>
         </div>
         <div className="mt-5 border-t pt-4">
           {draft.lines.length ? (
@@ -98,17 +113,25 @@ export default function Invoices() {
           { key: 'status', header: 'Status', render: (i) => <Badge status={i.status} /> },
           {
             key: 'actions', header: <span className="sr-only">Actions</span>, sortable: false, value: () => '',
-            render: (i) => <RowActions><Button size="sm" variant="secondary" onClick={() => toggleStatus(i)}>{statusLabel(i)}</Button></RowActions>,
+            render: (i) => <RowActions>{i.status === 'Pending' && <IconButton icon={BellRing} label={`Send reminder for ${i.number}`} className="size-9!" onClick={() => remind(i)} />}<Button size="sm" variant="secondary" onClick={() => toggleStatus(i)}>{statusLabel(i)}</Button></RowActions>,
           },
         ]}
       />
+      <Presence>
       {opened && (
         <InvoiceModal
+          key={opened.id}
           invoice={opened}
           onClose={() => setOpenId(null)}
-          actions={<Button onClick={() => toggleStatus(opened)}>{statusLabel(opened)}</Button>}
+          actions={
+            <>
+              {opened.status === 'Pending' && <Button variant="secondary" icon={BellRing} simulate onClick={() => remind(opened)}>Send reminder</Button>}
+              <Button onClick={() => toggleStatus(opened)}>{statusLabel(opened)}</Button>
+            </>
+          }
         />
       )}
+      </Presence>
     </>
   )
 }

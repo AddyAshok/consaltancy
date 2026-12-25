@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { calcInvoice, calcPayslip, grossOf, nextRating, requirementStatus, totalDays } from './calculations'
+import { calcInvoice, calcPayslip, grossOf, nextRating, overtimePay, requirementStatus, round2, totalDays } from './calculations'
 import { suggestWorkers } from './matching'
 import { gst, phone, positive } from './validation'
+import { toCSV } from './exporter'
+import { translate } from './i18n'
+import { amountInWords } from './words'
 import { addDays, weekStartOf } from './dates'
 
 describe('wages', () => {
@@ -12,7 +15,47 @@ describe('wages', () => {
   })
 })
 
+describe('overtime', () => {
+  it('pays 1.5 times the hourly rate and adds it to gross', () => {
+    expect(overtimePay(2, 800)).toBe(300)
+    expect(grossOf([{ status: 'Present', rate: 800, overtime: 2 }])).toBe(1100)
+  })
+})
+
+describe('amount in words', () => {
+  it.each([
+    [18200, 'Eighteen Thousand Two Hundred Only'],
+    [0, 'Zero Only'],
+    [115.25, 'One Hundred Fifteen and Twenty Five Paise Only'],
+    [1234567, 'Twelve Lakh Thirty Four Thousand Five Hundred Sixty Seven Only'],
+    [30000000, 'Three Crore Only'],
+    [99.999, 'One Hundred Only'],
+  ])('writes %s in the Indian format', (n, words) => expect(amountInWords(n)).toBe(words))
+})
+
+describe('export and translation', () => {
+  it('quotes commas and defuses formulas in CSV', () => {
+    const cols = [{ header: 'A', value: (r) => r.a }, { header: 'B', value: (r) => r.b }]
+    expect(toCSV(cols, [{ a: '=1+1', b: 'x, "y"' }, { a: -5, b: null }])).toBe('A,B\r\n\'=1+1,"x, ""y"""\r\n-5,')
+  })
+  it('translates with parameters', () => {
+    expect(translate('hi', 'checkIn')).toBe('चेक-इन करें')
+    expect(translate('en', 'kmAway', { n: 4 })).toBe('4 km away')
+  })
+})
+
 describe('payslip', () => {
+  it('splits gross into basic, HRA, allowances and overtime that add up', () => {
+    for (const [gross, overtime] of [[5700, 0], [6056.25, 356.25], [333.33, 111.11]]) {
+      const p = calcPayslip(gross, { overtime })
+      expect(round2(p.basic + p.hra + p.allowances + p.overtime)).toBe(gross)
+      expect(Math.min(p.hra, p.allowances)).toBeGreaterThanOrEqual(0)
+    }
+  })
+  it('uses the rates from settings', () => {
+    expect(calcPayslip(10000, { pfRate: 10, esiRate: 1 })).toMatchObject({ pf: 500, esi: 100 })
+    expect(calcInvoice(1000, { gstRate: 5 }).gst).toBe(50)
+  })
   it('deducts PF on half of gross, ESI on gross and flat professional tax', () => {
     expect(calcPayslip(5700)).toMatchObject({ basic: 2850, pf: 342, esi: 42.75, professionalTax: 200, margin: 0, deductions: 584.75, net: 5115.25 })
   })
@@ -46,7 +89,7 @@ describe('requirements and matching', () => {
     expect([0, 1, 2].map((n) => requirementStatus(r, n))).toEqual(['Open', 'Partially Filled', 'Filled'])
     expect(requirementStatus({ status: 'Closed', needed: 2 }, 0)).toBe('Closed')
   })
-  it('ranks skill above city and leaves out busy or unrelated workers', () => {
+  it('ranks skill above distance and leaves out busy or unrelated workers', () => {
     const w = (id, skills, city, availability = 'Available') => ({ id, skills, city, availability, rating: 4, kyc: 'Verified', experience: 1 })
     const ranked = suggestWorkers(
       [w('city', ['Cook'], 'Pune'), w('skill', ['Helper'], 'Mumbai'), w('both', ['Helper'], 'Pune'), w('busy', ['Helper'], 'Pune', 'Busy'), w('none', ['Cook'], 'Mumbai')],
