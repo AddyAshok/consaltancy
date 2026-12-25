@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, X } from 'lucide-react'
@@ -13,8 +13,11 @@ import AccountMenu from './AccountMenu'
 import CommandPalette from './CommandPalette'
 import NotificationBell from './NotificationBell'
 
+const PILL = { type: 'spring', stiffness: 420, damping: 36 }
+
 function SideNav({ items, collapsed, onNavigate }) {
   const t = useT()
+  const pill = useId()
   return (
     <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto p-3">
       {items.map(({ to, label, key, icon: Icon, end }) => {
@@ -27,13 +30,18 @@ function SideNav({ items, collapsed, onNavigate }) {
             onClick={onNavigate}
             title={collapsed ? text : undefined}
             className={({ isActive }) =>
-              `flex h-11 items-center gap-3 rounded-xl text-sm font-medium transition-colors ${collapsed ? 'justify-center' : 'px-3'} ${
-                isActive ? 'bg-hivis font-semibold text-teal' : 'text-white/80 hover:bg-white/10 hover:text-white'
+              `group relative flex h-11 items-center gap-3 rounded-xl text-sm font-medium transition-colors ${collapsed ? 'justify-center' : 'px-3'} ${
+                isActive ? 'font-semibold text-teal' : 'text-white/80 hover:bg-white/10 hover:text-white'
               }`
             }
           >
-            <Icon size={18} className="shrink-0" aria-hidden />
-            <span className={collapsed ? 'sr-only' : ''}>{text}</span>
+            {({ isActive }) => (
+              <>
+                {isActive && <motion.span layoutId={pill} transition={PILL} className="absolute inset-0 rounded-xl bg-hivis" aria-hidden />}
+                <Icon size={18} className="relative shrink-0 transition-transform group-hover:scale-110" aria-hidden />
+                <span className={collapsed ? 'sr-only' : 'relative'}>{text}</span>
+              </>
+            )}
           </NavLink>
         )
       })}
@@ -106,7 +114,7 @@ export default function AppLayout({ role }) {
         )}
       </AnimatePresence>
 
-      <header className="sticky top-0 z-10 flex h-16 items-center gap-1 border-b bg-surface px-3 sm:px-6">
+      <header className="sticky top-0 z-10 flex h-16 items-center gap-1 border-b bg-surface/85 px-3 backdrop-blur-md sm:px-6">
         {isWorker ? (
           <>
             <Logo compact className="sm:hidden" />
@@ -141,11 +149,16 @@ export default function AppLayout({ role }) {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex h-16 flex-col items-center justify-center gap-1 border-t-2 text-xs font-medium transition-colors ${isActive ? 'border-hivis text-ink' : 'border-transparent text-muted'}`
+                `relative flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${isActive ? 'text-ink' : 'text-muted'}`
               }
             >
-              <Icon size={20} aria-hidden />
-              {t(short)}
+              {({ isActive }) => (
+                <>
+                  {isActive && <motion.span layoutId="tab-bar" transition={PILL} className="absolute inset-x-2 top-0 h-0.5 rounded-full bg-hivis" aria-hidden />}
+                  <Icon size={20} aria-hidden />
+                  {t(short)}
+                </>
+              )}
             </NavLink>
           ))}
         </nav>

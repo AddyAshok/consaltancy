@@ -77,14 +77,14 @@ export function RevenueChart({ data }) {
 }
 
 /** data: { month, amount }[] */
-export function SpendChart({ data }) {
+export function SpendChart({ data, name = 'Spend with GST' }) {
   return (
     <ResponsiveContainer width="100%" height={260}>
       <BarChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
         <CartesianGrid {...grid} />
         <XAxis dataKey="month" {...xAxis} />
         <YAxis {...yAxis} tickFormatter={formatINR} width={72} />
-        <Tooltip {...tooltip} cursor={{ fill: 'var(--raised)' }} formatter={(v) => [formatINR(v), 'Spend with GST']} />
+        <Tooltip {...tooltip} cursor={{ fill: 'var(--raised)' }} formatter={(v) => [formatINR(v), name]} />
         <Bar dataKey="amount" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={48} {...useAnimation()} />
       </BarChart>
     </ResponsiveContainer>

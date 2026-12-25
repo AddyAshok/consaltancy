@@ -6,12 +6,16 @@ import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import Details from '../../components/ui/Details'
 import EmptyState from '../../components/ui/EmptyState'
+import JobBrief from '../../components/ui/JobBrief'
+import Metrics from '../../components/ui/Metrics'
 import PageHeader from '../../components/ui/PageHeader'
 import { shiftLabel } from '../../data/constants'
 import { confirm } from '../../store/useConfirm'
 import { toast, toastResult } from '../../store/useToast'
 import { formatDate } from '../../utils/dates'
 import { formatINR } from '../../utils/format'
+import { calcPayslip } from '../../utils/calculations'
+import { WORK_DAYS_PER_WEEK } from '../../utils/insights'
 import { distanceKm } from '../../utils/matching'
 import { byId, hasVacancy } from '../../utils/selectors'
 import { useWorker } from './useWorker'
@@ -69,6 +73,7 @@ export default function JobOffers() {
           {offers.map((o, i) => {
             const r = byId(state.requirements, o.requirementId)
             const open = canAnswer(o)
+            const week = calcPayslip(r.rate * WORK_DAYS_PER_WEEK, state.settings)
             const status = o.status === 'Rejected' ? 'Declined' : o.status === 'Pending' && !open ? 'Position filled' : o.status
             return (
               <div key={o.id} className="rise" style={{ '--i': i }}>
@@ -90,6 +95,13 @@ export default function JobOffers() {
                         ]}
                       />
                     </div>
+                    {open && (
+                      <>
+                        <h2 className="mt-6 mb-2 text-sm font-semibold">{t('weekEstimate')}</h2>
+                        <Metrics className="grid-cols-3" items={[[t('grossEarned'), formatINR(week.gross)], [t('deductionsLabel'), formatINR(week.deductions)], [t('takeHome'), formatINR(week.net)]]} />
+                        <div className="mt-6"><JobBrief skill={r.skill} hindi={state.language === 'hi'} dutiesLabel={t('whatYouDo')} gearLabel={t('carry')} /></div>
+                      </>
+                    )}
                     {open && (
                       <div className="mt-6 grid grid-cols-2 gap-3">
                         <Button variant="secondary" icon={X} className="h-12" onClick={() => decline(o)}>{t('decline')}</Button>

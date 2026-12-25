@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Clock, Gift, LogIn, LogOut, MapPin } from 'lucide-react'
+import { Clock, Gift, LogIn, LogOut, MapPin, Phone, UserRound } from 'lucide-react'
 import CountUp from '../../components/animations/CountUp'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import EmptyState from '../../components/ui/EmptyState'
+import JobBrief from '../../components/ui/JobBrief'
+import Metrics from '../../components/ui/Metrics'
+import Ring from '../../components/ui/Ring'
 import { Modal, Presence } from '../../components/ui/Modal'
 import ProgressBar from '../../components/ui/ProgressBar'
 import SiteMap from '../../components/ui/SiteMap'
@@ -13,8 +16,9 @@ import Tooltip, { TERMS } from '../../components/ui/Tooltip'
 import { shiftLabel } from '../../data/constants'
 import { toastResult } from '../../store/useToast'
 import { grossOf, totalDays } from '../../utils/calculations'
-import { formatDate, formatLongDate, formatWeek, isInWeek, todayISO, weekStartOf } from '../../utils/dates'
+import { addDays, formatDate, formatLongDate, formatWeek, isInWeek, todayISO, weekStartOf } from '../../utils/dates'
 import { formatINR } from '../../utils/format'
+import { attendanceStats } from '../../utils/insights'
 import { openRecord, recordFor } from '../../utils/selectors'
 import { useWorker } from './useWorker'
 
@@ -78,6 +82,7 @@ export default function Home() {
   const earned = grossOf(records)
   const approved = grossOf(records.filter((r) => r.approval === 'Approved'))
   const target = requirement ? requirement.rate * DAYS_PER_WEEK : 0
+  const recent = attendanceStats(state, state.attendance.filter((r) => r.workerId === worker.id && r.date > addDays(today, -28)))
   const offers = state.offers.filter((o) => o.workerId === worker.id && o.status === 'Pending').length
 
   return (
@@ -96,6 +101,11 @@ export default function Home() {
             <ul className="mt-4 space-y-2 text-sm">
               <li className="flex gap-2.5"><MapPin size={18} className="shrink-0 text-primary" aria-hidden />{requirement.site}, {requirement.city}</li>
               <li className="flex gap-2.5"><Clock size={18} className="shrink-0 text-primary" aria-hidden />{shiftLabel(requirement.shift)}</li>
+              <li className="flex gap-2.5">
+                <UserRound size={18} className="shrink-0 text-primary" aria-hidden />
+                <span className="flex-1">{t('supervisor')}: {company.contact}</span>
+                <a href={`tel:+91${company.phone}`} aria-label={`${t('callSite')} ${company.contact}`} className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline"><Phone size={15} aria-hidden />{t('callSite')}</a>
+              </li>
             </ul>
           </>
         ) : (
@@ -145,6 +155,20 @@ export default function Home() {
         </dl>
         <Link to="/worker/earnings" className="mt-4 inline-block text-sm font-semibold text-primary hover:underline">{t('viewPayslips')}</Link>
       </Card>
+      <Card title={t('yourRecord')} action={<span className="text-sm text-muted">{t('last4Weeks')}</span>}>
+        <div className="mb-6 grid grid-cols-3 gap-2">
+          <Ring value={recent.attendanceRate} label={t('attendance')} />
+          <Ring value={recent.onTimeRate} label={t('onTime')} />
+          <Ring value={recent.insideRate} label={t('insideRate')} />
+        </div>
+        <Metrics items={[[t('daysWorked'), recent.days], [t('hoursWorked'), recent.hours], [t('overtimeHrs'), recent.overtime], [t('grossEarned'), formatINR(recent.earned)]]} />
+      </Card>
+
+      {requirement && (
+        <Card title={requirement.skill}>
+          <JobBrief skill={requirement.skill} hindi={state.language === 'hi'} dutiesLabel={t('whatYouDo')} gearLabel={t('carry')} />
+        </Card>
+      )}
       <Presence>{checkingOut && <CheckOutModal key="out" onClose={() => setCheckingOut(false)} />}</Presence>
     </div>
   )

@@ -21,11 +21,11 @@ export default function KpiCard({ label, value, format, note, trend, icon: Icon,
     <Tag
       to={to}
       style={{ '--i': index }}
-      className={`rise flex min-w-0 flex-col rounded-2xl border bg-surface p-4 shadow-card sm:p-5 ${to ? 'transition hover:-translate-y-0.5 hover:border-primary' : ''}`}
+      className={`group rise flex min-w-0 flex-col rounded-2xl border bg-surface p-4 shadow-card sm:p-5 ${to ? 'transition duration-200 hover:-translate-y-1 hover:border-primary hover:shadow-lg' : ''}`}
     >
       <span className="flex items-start justify-between gap-2 text-sm text-muted">
         {label}
-        <Icon size={18} className="shrink-0 text-primary" aria-hidden />
+        <Icon size={18} className="shrink-0 text-primary transition-transform duration-200 group-hover:scale-125" aria-hidden />
       </span>
       <span className="mt-2 text-2xl font-bold"><CountUp value={value} format={format} /></span>
       {trend && <Trend {...trend} />}

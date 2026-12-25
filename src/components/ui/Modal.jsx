@@ -102,7 +102,7 @@ export function Drawer(props) {
   return (
     <Dialog
       layer="justify-end"
-      panel="h-dvh w-full max-w-lg"
+      panel="h-dvh w-full max-w-xl"
       motionProps={{ initial: { x: '100%' }, animate: { x: 0 }, exit: { x: '100%' } }}
       {...props}
     />

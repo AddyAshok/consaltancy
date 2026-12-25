@@ -5,9 +5,11 @@ import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import Details from '../../components/ui/Details'
 import { Input, Select } from '../../components/ui/Field'
+import JobBrief from '../../components/ui/JobBrief'
 import PageHeader from '../../components/ui/PageHeader'
 import ProgressBar from '../../components/ui/ProgressBar'
 import { CITIES, SHIFTS, SKILLS, shiftLabel } from '../../data/constants'
+import { rateRange } from '../../data/skills'
 import { useForm } from '../../hooks/useForm'
 import { toast } from '../../store/useToast'
 import { calcInvoice, round2 } from '../../utils/calculations'
@@ -31,7 +33,6 @@ const STEPS = [
   ['Shift and location', ['site', 'city', 'startDate', 'endDate']],
   ['Rate and review', ['rate']],
 ]
-const TYPICAL_RATE = { Security: '700 to 800', Housekeeping: '580 to 680', Electrician: '950 to 1,200', Helper: '600 to 700', 'Forklift Operator': '900 to 1,050', Cook: '800 to 950' }
 
 export default function PostRequirement() {
   const { state, company } = useCompany()
@@ -79,6 +80,7 @@ export default function PostRequirement() {
                 <Input label="Title" placeholder="Night guards for main gate" hint="A short name your team will recognise" className="sm:col-span-2" {...bind('title')} />
                 <Select label="Skill" placeholder="Select a skill" options={SKILLS} {...bind('skill')} />
                 <Input label="Number of workers" type="number" min="1" inputMode="numeric" placeholder="5" {...bind('needed')} />
+                {values.skill && <div key={values.skill} className="rise rounded-xl bg-raised p-5 sm:col-span-2"><JobBrief skill={values.skill} gearLabel="Workers will bring" /></div>}
               </>
             )}
             {step === 1 && (
@@ -92,7 +94,7 @@ export default function PostRequirement() {
             )}
             {last && (
               <>
-                <Input label="Rate per day (₹)" type="number" min="1" inputMode="decimal" placeholder="750" hint={`Typical for ${values.skill.toLowerCase()} work: ₹${TYPICAL_RATE[values.skill]}`} {...bind('rate')} />
+                <Input label="Rate per day (₹)" type="number" min="1" inputMode="decimal" placeholder="750" hint={`Typical for ${values.skill.toLowerCase()} work: ₹${rateRange(values.skill)}`} {...bind('rate')} />
                 <div className="rounded-xl bg-raised p-4 text-sm">
                   <p className="text-muted">Estimated cost per full day</p>
                   <p className="mt-1 text-xl font-bold">{formatINR(calcInvoice(dailyWages, state.settings).total)}</p>

@@ -6,6 +6,9 @@ import Button from '../../components/ui/Button'
 import DataTable, { RowActions } from '../../components/ui/DataTable'
 import Details from '../../components/ui/Details'
 import EmptyState from '../../components/ui/EmptyState'
+import JobBrief from '../../components/ui/JobBrief'
+import Metrics from '../../components/ui/Metrics'
+import ProgressBar from '../../components/ui/ProgressBar'
 import { FilterSelect } from '../../components/ui/Field'
 import ExportMenu from '../../components/ui/ExportMenu'
 import { Drawer, Presence } from '../../components/ui/Modal'
@@ -18,12 +21,13 @@ import { useStore } from '../../store/useStore'
 import { toast, toastResult } from '../../store/useToast'
 import { formatDate } from '../../utils/dates'
 import { formatINR, plural } from '../../utils/format'
+import { requirementPlan } from '../../utils/insights'
 import { suggestWorkers } from '../../utils/matching'
 import { assignedTo, byId, hasVacancy } from '../../utils/selectors'
 
 function Suggestion({ match, requirement, index }) {
   const { offers, assignWorker, sendOffer } = useStore()
-  const { worker, skillMatch, distance, score } = match
+  const { worker, skillMatch, distance, score, parts } = match
   const verified = worker.kyc === 'Verified'
   const offered = offers.some((o) => o.workerId === worker.id && o.requirementId === requirement.id && o.status === 'Pending')
 
@@ -46,6 +50,14 @@ function Suggestion({ match, requirement, index }) {
           <span className="text-xs text-muted">match</span>
         </span>
       </div>
+      <dl className="mt-3 grid grid-cols-3 gap-3 text-xs">
+        {parts.map(([label, points, max]) => (
+          <div key={label}>
+            <div className="mb-1 flex justify-between"><dt className="text-muted">{label}</dt><dd className="font-semibold tabular-nums">{points}/{max}</dd></div>
+            <ProgressBar label={`${label} score`} value={points} max={max} />
+          </div>
+        ))}
+      </dl>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Badge tone={{ primary: 'green', secondary: 'amber', none: 'grey' }[skillMatch]}>
           {{ primary: 'Primary skill', secondary: 'Secondary skill', none: 'Different skill' }[skillMatch]}
@@ -84,6 +96,7 @@ function RequirementDrawer({ requirement, onClose }) {
   const assigned = assignedTo(state, requirement)
   const suggestions = hasVacancy(state, requirement) ? suggestWorkers(state.workers, requirement) : []
   const closed = requirement.status === 'Closed'
+  const plan = requirementPlan(requirement, state.settings)
 
   const release = async (deployment, name) => {
     const ok = await confirm({
@@ -127,6 +140,20 @@ function RequirementDrawer({ requirement, onClose }) {
           ['Ends', formatDate(requirement.endDate)],
         ]}
       />
+
+      <div className="mt-6">
+        <p className="mb-2 flex justify-between text-sm">
+          <span className="font-medium">{plan.startsIn ? `Starts in ${plural(plan.startsIn, 'day')}` : `Day ${plan.elapsed} of ${plan.length}`}</span>
+          <span className="text-muted">{closed ? 'Closed' : `${plural(plan.daysLeft, 'day')} left`}</span>
+        </p>
+        <ProgressBar label="Contract progress" value={plan.elapsed} max={plan.length} />
+      </div>
+
+      <h3 className="mt-8 font-semibold">Value per full week</h3>
+      <p className="mt-1 mb-3 text-sm text-muted">With all {requirement.needed} positions filled for 6 days, before overtime.</p>
+      <Metrics items={[['Wages', formatINR(plan.subtotal)], ['Our margin', formatINR(plan.margin)], ['GST', formatINR(plan.gst)], ['Client pays', formatINR(plan.total)]]} />
+
+      <div className="mt-8"><JobBrief skill={requirement.skill} /></div>
 
       <h3 className="mt-8 font-semibold">{closed ? 'Workers who served' : 'Assigned workers'} ({assigned.length} of {requirement.needed})</h3>
       {assigned.length ? (

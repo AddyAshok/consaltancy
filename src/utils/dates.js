@@ -50,3 +50,6 @@ export function timeAgo(timestamp) {
   if (mins < 1440) return `${Math.floor(mins / 60)} hr ago`
   return formatDateTime(timestamp)
 }
+
+/** Whole days from a to b; negative when b is earlier. Rounded so a clock change cannot lose a day. */
+export const daysBetween = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000)

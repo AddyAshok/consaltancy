@@ -7,10 +7,13 @@ import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import EmptyState from '../../components/ui/EmptyState'
 import KpiCard from '../../components/ui/KpiCard'
+import ProgressBar from '../../components/ui/ProgressBar'
+import Ring from '../../components/ui/Ring'
 import PageHeader from '../../components/ui/PageHeader'
 import { formatDate, formatMonth, isSameMonth, todayISO } from '../../utils/dates'
-import { formatINR, formatINR2, plural } from '../../utils/format'
-import { byId, isApprovable } from '../../utils/selectors'
+import { formatINR, formatINR2, formatNumber, plural } from '../../utils/format'
+import { companyStats, requirementPlan } from '../../utils/insights'
+import { assignedTo, byId, isApprovable } from '../../utils/selectors'
 import { useCompany } from './useCompany'
 
 export default function Dashboard() {
@@ -21,6 +24,9 @@ export default function Dashboard() {
   const open = requirements.filter((r) => ['Open', 'Partially Filled'].includes(r.status))
   const pending = invoices.filter((i) => i.status === 'Pending').sort((a, b) => a.dueDate.localeCompare(b.dueDate))
   const toReview = attendance.filter(isApprovable).length
+
+  const stats = companyStats(state, company.id)
+  const live = requirements.filter((r) => r.status !== 'Closed')
 
   const byMonth = {}
   for (const i of invoices) byMonth[i.issueDate.slice(0, 7)] = (byMonth[i.issueDate.slice(0, 7)] ?? 0) + i.total
@@ -47,8 +53,39 @@ export default function Dashboard() {
         <KpiCard index={2} label="Spend this month" value={invoices.filter((i) => isSameMonth(i.issueDate)).reduce((t, i) => t + i.total, 0)} format={formatINR} note="Invoiced, with GST" icon={IndianRupee} to="/company/invoices" />
         <KpiCard index={3} label="Pending invoices" value={pending.length} note={pending.length ? 'Payment due' : 'All paid'} icon={FileText} to="/company/invoices" />
       </div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-5">
+        <Card title="How your team is doing" description="Since your first shift with us" className="lg:col-span-2">
+          <div className="grid grid-cols-3 gap-3">
+            <Ring value={stats.attendanceRate} label="Attendance" />
+            <Ring value={stats.onTimeRate} label="On time" />
+            <Ring value={stats.fill} label="Filled" />
+          </div>
+          <p className="mt-6 border-t pt-4 text-sm text-muted"><strong className="text-ink">{formatNumber(stats.hours)} hours</strong> worked so far, including {plural(stats.overtime, 'hour')} of overtime. On time means within 10 minutes of the shift start.</p>
+        </Card>
+        <Card title="Requirements at a glance" className="lg:col-span-3" bodyClassName="px-6">
+          {live.length ? (
+            <ul className="divide-y">
+              {live.map((r, i) => {
+                const filled = assignedTo(state, r).length
+                const plan = requirementPlan(r, state.settings)
+                return (
+                  <li key={r.id} className="rise" style={{ '--i': i }}>
+                    <Link to={`/company/requirements?open=${r.id}`} className="block py-4 text-sm hover:opacity-80">
+                      <span className="flex items-start justify-between gap-3"><span className="font-semibold">{r.title}</span><Badge status={r.status} /></span>
+                      <span className="mt-0.5 mb-2.5 block text-muted">{filled} of {r.needed} filled, {plan.startsIn ? `starts in ${plural(plan.startsIn, 'day')}` : `${plural(plan.daysLeft, 'day')} left`}, about {formatINR(plan.total)} a week</span>
+                      <ProgressBar label={`${r.title}: positions filled`} value={filled} max={r.needed} />
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <EmptyState title="No live requirements" message="Post your first requirement in under 2 minutes." action={<Button onClick={() => navigate('/company/post')}>Post requirement</Button>} />
+          )}
+        </Card>
+      </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card title="Monthly spend">
+        <Card title="Monthly spend" description="Invoices raised, with GST">
           {spend.length ? <SpendChart data={spend} /> : <EmptyState title="No spend yet" message="Your monthly billing appears here after your first invoice." />}
         </Card>
         <Card

@@ -2,14 +2,16 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Wallet } from 'lucide-react'
 import CountUp from '../../components/animations/CountUp'
+import { SpendChart } from '../../components/charts/Charts'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import EmptyState from '../../components/ui/EmptyState'
 import { Presence } from '../../components/ui/Modal'
+import Metrics from '../../components/ui/Metrics'
 import PageHeader from '../../components/ui/PageHeader'
 import PayslipModal, { PayslipDownload } from '../../components/ui/PayslipModal'
-import { formatMonth, formatWeek } from '../../utils/dates'
+import { formatDayMonth, formatMonth, formatWeek } from '../../utils/dates'
 import { formatINR, formatINR2 } from '../../utils/format'
 import { byId, payslipsForWorker } from '../../utils/selectors'
 import { useWorker } from './useWorker'
@@ -21,6 +23,7 @@ export default function Earnings() {
   const slips = payslipsForWorker(state, worker.id)
   const net = (status) => slips.filter((s) => s.status === status).reduce((sum, s) => sum + s.net, 0)
   const months = [...new Set(slips.map((s) => s.weekStart.slice(0, 7)))]
+  const chart = slips.slice(0, 8).reverse().map((s) => ({ month: formatDayMonth(s.weekStart), amount: Math.round(s.net) }))
   const opened = byId(slips, openId)
 
   return (
@@ -34,6 +37,18 @@ export default function Earnings() {
           </div>
         ))}
       </dl>
+      {slips.length > 1 && (
+        <Card title={t('netByWeek')} className="mb-5">
+          <SpendChart data={chart} name={t('netPay')} />
+          <div className="mt-5">
+            <Metrics className="grid-cols-3" items={[
+              [t('bestWeek'), formatINR(Math.max(...slips.map((s) => s.net)))],
+              [t('averageWeek'), formatINR(slips.reduce((sum, s) => sum + s.net, 0) / slips.length)],
+              [t('savedPf'), formatINR(slips.reduce((sum, s) => sum + s.pf, 0))],
+            ]} />
+          </div>
+        </Card>
+      )}
       {months.map((month) => (
         <Card key={month} title={formatMonth(`${month}-01`)} className="mb-5" bodyClassName="px-6">
           <ul className="divide-y">

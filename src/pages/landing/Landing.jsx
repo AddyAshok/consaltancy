@@ -1,22 +1,35 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { Building2, CalendarCheck, Check, ClipboardList, HardHat, Quote, Star, UserCheck } from 'lucide-react'
+import { motion, useScroll, useSpring } from 'framer-motion'
+import { ArrowRight, Building2, Check, FileBadge, FileCheck2, HardHat, HeartPulse, Landmark, MapPin, Pause, PiggyBank, Play, Quote, ShieldCheck, Star } from 'lucide-react'
 import CountUp from '../../components/animations/CountUp'
+import SitePlan from '../../components/animations/SitePlan'
 import Avatar from '../../components/ui/Avatar'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import Faq from '../../components/ui/Faq'
 import Logo from '../../components/ui/Logo'
-import { ISSUER } from '../../data/constants'
+import { CITIES, ISSUER } from '../../data/constants'
 import { ROLES } from '../../routes/roles'
 import { useStore } from '../../store/useStore'
 import { formatNumber } from '../../utils/format'
+import CostCalculator from './CostCalculator'
+import Skills from './Skills'
+import WorkingDay from './WorkingDay'
 
-const STEPS = [
-  [ClipboardList, 'Post your requirement', 'Tell us the skill, shift, site and daily rate. It takes under two minutes.'],
-  [UserCheck, 'We match and deploy', 'We rank KYC-verified workers by skill, distance and rating, then confirm who is coming.'],
-  [CalendarCheck, 'Track attendance and pay', 'Workers check in at the site. You approve the days, and one weekly invoice covers everyone.'],
+const TAPE = ['3 of 3 forklift operators on site, Chakan', 'Night guards checked in, Gachibowli Tower B', '2 cooks deployed, Peenya canteen', 'Weekly payslips released to 11 workers', 'Electrician assigned in 4 hours, Oragadam', 'Replacement on site next morning, Andheri East']
+const PORTALS = [
+  ['company', Building2, 'For companies', 'Staff a site without chasing contractors.', ['Post a requirement in three short steps', 'See who is coming, with their attendance and punctuality', 'Approve or dispute any day before it is billed', 'Ask for a replacement in one tap', 'Pay one weekly GST invoice and keep the receipt'], 'Hire workers'],
+  ['worker', HardHat, 'For workers', 'Know the job and the pay before you say yes.', ['Offers show distance, duties and weekly take-home pay', 'Check in from your phone with location and selfie', 'Overtime is counted automatically', 'Download a payslip every week', 'Use the whole app in English or हिंदी'], 'Find work'],
+  ['admin', ShieldCheck, 'For our operations team', 'Every site, shift and rupee in one view.', ['A daily list of what needs attention', 'Match scores that show their working', 'Attendance by week, with location and photo', 'Invoices, payouts, PDF and Excel exports', 'A complaints board with full history'], 'See the admin view'],
+]
+const CHECKS = [
+  [FileBadge, 'Aadhaar and PAN', 'Identity is confirmed before a worker can be assigned.'],
+  [ShieldCheck, 'Police verification', 'Tracked with its status, so an expired record is easy to spot.'],
+  [Landmark, 'Bank account', 'Wages go to the worker’s own account, never through a middleman.'],
+  [PiggyBank, 'Provident fund', '12% of basic pay is set aside, with the UAN on every payslip.'],
+  [HeartPulse, 'ESI health cover', '0.75% of gross pay, for workers under the ₹21,000 limit.'],
+  [FileCheck2, 'GST invoice', 'Wages, margin and tax are shown on separate lines.'],
 ]
 const STATS = [[2400, '+', 'verified workers'], [18, '', 'cities'], [98, '%', 'on-time deployment']]
 const TESTIMONIALS = [
@@ -29,12 +42,14 @@ const FAQS = [
   ['Are the workers verified?', 'Yes. We check Aadhaar, PAN, bank details and police verification before anyone is deployed.'],
   ['What do I pay for?', 'Approved days and overtime at the daily rate you set, plus a service margin and GST. There are no joining fees.'],
   ['How do workers get paid?', 'Every week, straight to their bank account, with a payslip that shows PF, ESI and every deduction.'],
+  ['How is overtime charged?', 'Hours above 8 in a day are paid at 1.5 times the hourly rate. They appear on their own line in the invoice and the payslip.'],
+  ['What if I disagree with an attendance record?', 'Dispute it with a reason. It stays off your invoice until our team has settled it.'],
   ['What if someone does not work out?', 'Use “Request replacement” next to the worker’s name. They stay on site until we arrange someone else.'],
 ]
 const LINKS = [
-  ['For companies', [['Hire workers', '/login?role=company'], ['How it works', '#how'], ['Client stories', '#stories']]],
-  ['For workers', [['Find work', '/login?role=worker'], ['Common questions', '#faq']]],
-  ['Platform', [['Admin login', '/login?role=admin'], ['Why trust us', '#trust']]],
+  ['For companies', [['Hire workers', '/login?role=company'], ['How it works', '#how'], ['Cost calculator', '#cost'], ['Client stories', '#stories']]],
+  ['For workers', [['Find work', '/login?role=worker'], ['Roles and pay', '#roles'], ['Common questions', '#faq']]],
+  ['Platform', [['Admin login', '/login?role=admin'], ['Checks and compliance', '#compliance'], ['Our numbers', '#trust']]],
 ]
 
 const reveal = { initial: { opacity: 0, y: 16 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-60px' }, transition: { duration: 0.4 } }
@@ -48,6 +63,27 @@ function Stat({ value, suffix, label }) {
       </p>
       <p className="mt-1 text-white/75">{label}</p>
     </motion.div>
+  )
+}
+
+/** Hi-vis tape with recent activity. Can be paused, since it moves for longer than five seconds. */
+function Tape() {
+  const [paused, setPaused] = useState(false)
+  return (
+    <div className={`flex items-center bg-hivis text-teal ${paused ? 'tape-paused' : ''}`}>
+      <div className="min-w-0 flex-1 overflow-hidden">
+        <div className="tape flex w-max py-3 text-sm font-semibold">
+          {[0, 1].map((copy) => (
+            <ul key={copy} className="flex" aria-hidden={copy === 1 || undefined}>
+              {TAPE.map((text) => <li key={text} className="flex items-center gap-2.5 pr-12 whitespace-nowrap"><Check size={16} aria-hidden />{text}</li>)}
+            </ul>
+          ))}
+        </div>
+      </div>
+      <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play the activity strip' : 'Pause the activity strip'} className="mx-2 flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-teal/10">
+        {paused ? <Play size={16} aria-hidden /> : <Pause size={16} aria-hidden />}
+      </button>
+    </div>
   )
 }
 
@@ -79,16 +115,21 @@ function ShiftBoard() {
 export default function Landing() {
   const session = useStore((s) => s.session)
   const navigate = useNavigate()
+  const { scrollYProgress } = useScroll()
+  const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 28 })
   const start = (role) => navigate(`/login?role=${role}`)
 
   return (
     <div className="bg-surface">
-      <header className="bg-side text-white">
+      <motion.div className="fixed inset-x-0 top-0 z-30 h-1 origin-left bg-hivis" style={{ scaleX: progress }} aria-hidden />
+      <header className="sticky top-0 z-20 bg-side/95 text-white backdrop-blur-md">
         <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-4 px-5">
           <Logo className="text-base sm:text-lg" />
           <nav aria-label="Main" className="flex items-center gap-6 text-sm font-medium">
             <a href="#how" className="hidden text-white/80 hover:text-white md:block">How it works</a>
-            <a href="#stories" className="hidden text-white/80 hover:text-white md:block">Client stories</a>
+            <a href="#roles" className="hidden text-white/80 hover:text-white md:block">Roles and rates</a>
+            <a href="#cost" className="hidden text-white/80 hover:text-white md:block">Cost</a>
+            <a href="#compliance" className="hidden text-white/80 hover:text-white lg:block">Compliance</a>
             <a href="#faq" className="hidden text-white/80 hover:text-white md:block">Questions</a>
             <Link to={session ? ROLES[session.role].home : '/login'} className="rounded-xl border border-white/30 px-4 py-2 whitespace-nowrap hover:bg-white/10">
               {session ? 'Open dashboard' : 'Log in'}
@@ -98,8 +139,9 @@ export default function Landing() {
       </header>
 
       <main>
-        <section className="bg-side text-white">
-          <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 pt-10 pb-16 lg:grid-cols-[6fr_5fr] lg:pt-16 lg:pb-24">
+        <section className="relative overflow-hidden bg-side text-white">
+          <SitePlan />
+          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pt-10 pb-16 lg:grid-cols-[6fr_5fr] lg:pt-16 lg:pb-24">
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}>
               <h1 className="text-4xl leading-[1.1] font-bold sm:text-6xl">Right workers, on time, every shift.</h1>
               <p className="mt-5 max-w-lg text-lg text-white/80">Verified guards, helpers, cooks, electricians and more for your site, with attendance, payroll and billing handled for you.</p>
@@ -107,29 +149,30 @@ export default function Landing() {
                 <Button variant="accent" size="lg" icon={Building2} onClick={() => start('company')}>I need workers</Button>
                 <Button size="lg" icon={HardHat} className="border border-white/40 bg-transparent! text-white! hover:bg-white/10!" onClick={() => start('worker')}>I want to work with you</Button>
               </div>
+              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/80">
+                {['KYC-verified workers', 'PF and ESI included', 'No joining fee'].map((text) => <li key={text} className="flex items-center gap-2"><Check size={16} className="text-hivis" aria-hidden />{text}</li>)}
+              </ul>
             </motion.div>
-            <ShiftBoard />
+            <motion.div initial={{ opacity: 0, y: 40, rotate: 2 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.6, delay: 0.15, ease: 'easeOut' }}><ShiftBoard /></motion.div>
           </div>
         </section>
-        <div className="h-2 bg-hivis" />
+        <Tape />
 
-        <section id="how" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-20">
-          <h2 className="text-3xl font-bold">How it works</h2>
-          <ol className="mt-10 grid gap-10 md:grid-cols-3">
-            {STEPS.map(([Icon, title, text], i) => (
-              <motion.li key={title} {...reveal} transition={{ duration: 0.4, delay: i * 0.12 }}>
-                <span className="flex items-center gap-4">
-                  <span className="flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary"><Icon size={24} aria-hidden /></span>
-                  <span className="text-3xl font-bold text-muted/60">{i + 1}</span>
-                </span>
-                <h3 className="mt-4 text-lg font-semibold">{title}</h3>
-                <p className="mt-2 text-muted">{text}</p>
-              </motion.li>
-            ))}
-          </ol>
+        <section id="how" className="scroll-mt-18 bg-page">
+          <div className="mx-auto max-w-6xl px-5 py-20">
+            <h2 className="max-w-2xl text-3xl font-bold sm:text-4xl">Follow one shift, from the gate to the bank</h2>
+            <p className="mt-4 max-w-2xl text-lg text-muted">Post a requirement and we match verified workers by skill, distance and rating. From there, every day of work moves through the same five steps.</p>
+            <WorkingDay />
+          </div>
         </section>
 
-        <section id="trust" className="scroll-mt-6 bg-teal text-white">
+        <section id="roles" className="mx-auto max-w-6xl scroll-mt-18 px-5 py-20">
+          <h2 className="text-3xl font-bold sm:text-4xl">Six roles, clearly defined</h2>
+          <p className="mt-4 max-w-2xl text-lg text-muted">Clients and workers see the same duties, safety gear and pay, so nobody is surprised on day one.</p>
+          <Skills />
+        </section>
+
+        <section id="trust" className="scroll-mt-18 bg-teal text-white">
           <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 lg:grid-cols-[2fr_3fr] lg:items-center">
             <h2 className="text-3xl font-bold">Sites across India already count on us</h2>
             <div className="grid gap-8 sm:grid-cols-3">
@@ -138,11 +181,51 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="stories" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-20">
-          <h2 className="text-3xl font-bold">What site managers say</h2>
+        <section id="cost" className="mx-auto max-w-6xl scroll-mt-18 px-5 py-20">
+          <h2 className="text-3xl font-bold sm:text-4xl">Work out the cost before you call</h2>
+          <p className="mt-4 max-w-2xl text-lg text-muted">Move the sliders. The figures use the same rules as the invoices and payslips inside the app.</p>
+          <CostCalculator />
+        </section>
+
+        <section className="bg-page">
+          <div className="mx-auto max-w-6xl px-5 py-20">
+            <h2 className="text-3xl font-bold sm:text-4xl">Three views of the same record</h2>
+            <div className="mt-10 divide-y border-y">
+              {PORTALS.map(([role, Icon, title, line, points, cta]) => (
+                <motion.article key={role} {...reveal} className="grid gap-6 py-10 lg:grid-cols-[2fr_3fr]">
+                  <div>
+                    <Icon size={32} className="text-primary" aria-hidden />
+                    <h3 className="mt-4 text-2xl font-bold">{title}</h3>
+                    <p className="mt-2 max-w-sm text-muted">{line}</p>
+                    <button type="button" onClick={() => start(role)} className="group mt-5 inline-flex items-center gap-2 font-semibold text-primary hover:underline">{cta}<ArrowRight size={18} className="transition-transform group-hover:translate-x-1" aria-hidden /></button>
+                  </div>
+                  <ul className="grid content-center gap-3 sm:grid-cols-2">
+                    {points.map((point) => <li key={point} className="flex gap-3"><Check size={18} className="mt-0.5 shrink-0 text-success" aria-hidden />{point}</li>)}
+                  </ul>
+                </motion.article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="compliance" className="mx-auto max-w-6xl scroll-mt-18 px-5 py-20">
+          <h2 className="text-3xl font-bold sm:text-4xl">Checked before the first shift</h2>
+          <p className="mt-4 max-w-2xl text-lg text-muted">Documents, statutory deductions and tax are part of every deployment, not an extra.</p>
+          <dl className="mt-10 grid gap-x-10 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+            {CHECKS.map(([Icon, title, text], i) => (
+              <motion.div key={title} {...reveal} transition={{ duration: 0.4, delay: (i % 3) * 0.1 }} className="flex gap-4">
+                <Icon size={26} className="mt-0.5 shrink-0 text-primary" aria-hidden />
+                <div><dt className="font-semibold">{title}</dt><dd className="mt-1 text-muted">{text}</dd></div>
+              </motion.div>
+            ))}
+          </dl>
+        </section>
+
+        <section id="stories" className="mx-auto max-w-6xl scroll-mt-18 px-5 pb-20">
+          <h2 className="text-3xl font-bold sm:text-4xl">What site managers say</h2>
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             {TESTIMONIALS.map(([quote, name, company], i) => (
-              <motion.figure key={name} {...reveal} transition={{ duration: 0.4, delay: i * 0.1 }} className="flex flex-col rounded-2xl border p-6 shadow-card">
+              <motion.figure key={name} {...reveal} transition={{ duration: 0.4, delay: i * 0.1 }} whileHover={{ y: -6 }} className="flex flex-col rounded-2xl border p-6 shadow-card">
                 <Quote size={24} className="text-hivis" aria-hidden />
                 <blockquote className="mt-4 flex-1">{quote}</blockquote>
                 <figcaption className="mt-6 flex items-center gap-3">
@@ -155,7 +238,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="faq" className="scroll-mt-6 bg-page">
+        <section id="faq" className="scroll-mt-18 bg-page">
           <div className="mx-auto grid max-w-6xl gap-8 px-5 py-20 lg:grid-cols-[2fr_3fr]">
             <div>
               <h2 className="text-3xl font-bold">Questions, answered</h2>
@@ -165,6 +248,17 @@ export default function Landing() {
             <Faq items={FAQS} />
           </div>
         </section>
+
+        <section className="relative overflow-hidden bg-teal text-white">
+          <SitePlan className="opacity-70" />
+          <motion.div {...reveal} className="relative mx-auto flex max-w-6xl flex-col items-start gap-8 px-5 py-20 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 className="max-w-xl text-3xl font-bold sm:text-4xl">Your next shift could be filled by Monday</h2>
+              <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-white/80">{CITIES.map((city) => <span key={city} className="inline-flex items-center gap-1.5"><MapPin size={16} className="text-hivis" aria-hidden />{city}</span>)}<span>and 13 more cities</span></p>
+            </div>
+            <Button variant="accent" size="lg" icon={Building2} onClick={() => start('company')}>Post a requirement</Button>
+          </motion.div>
+        </section>
       </main>
 
       <footer className="bg-side text-white">
@@ -172,6 +266,7 @@ export default function Landing() {
           <div>
             <Logo />
             <p className="mt-4 max-w-xs text-sm text-white/70">{ISSUER.address}</p>
+            <p className="mt-2 text-sm text-white/70">{ISSUER.email}</p>
           </div>
           {LINKS.map(([title, links]) => (
             <nav key={title} aria-label={title}>

@@ -49,6 +49,13 @@ const STRINGS = {
   // Notifications
   noNotifications: ['You are all caught up', 'कोई नई सूचना नहीं'], noNotificationsHelp: ['New offers, payslips and replies will show here.', 'नए ऑफ़र, पेस्लिप और जवाब यहाँ दिखेंगे।'], markAllRead: ['Mark all as read', 'सभी पढ़ी हुई मानें'], viewAll: ['View all', 'सभी देखें'],
   payslipReady: ['Your payslip for {period} is ready', 'आपकी {period} की पेस्लिप तैयार है'], newOffer: ['New job offer: {title}', 'नया ऑफ़र: {title}'], issueResolved: ['Your issue was resolved: {subject}', 'आपकी समस्या हल हुई: {subject}'], assigned: ['You are assigned to {title}', 'आपको काम मिला: {title}'], kycApproved: ['Your KYC is approved. You can now accept jobs.', 'आपका KYC मंज़ूर हुआ। अब आप काम ले सकते हैं।'], kycRejected: ['Your KYC was rejected. Please upload new documents.', 'आपका KYC अस्वीकार हुआ। कृपया नए दस्तावेज़ अपलोड करें।'],
+  // Details
+  whatYouDo: ['What you will do', 'आपका काम'], carry: ['Bring with you', 'साथ लाएँ'], supervisor: ['Site contact', 'साइट संपर्क'], callSite: ['Call', 'कॉल करें'],
+  yourRecord: ['Your record', 'आपका रिकॉर्ड'], last4Weeks: ['Last 4 weeks', 'पिछले 4 हफ़्ते'], onTime: ['On time', 'समय पर'], insideRate: ['Inside site', 'साइट के अंदर'],
+  daysWorked: ['Days worked', 'काम के दिन'], hoursWorked: ['Hours', 'घंटे'], overtimeHrs: ['Overtime hours', 'ओवरटाइम घंटे'], grossEarned: ['Gross pay', 'कुल वेतन'],
+  weekEstimate: ['Estimate for a 6-day week', '6 दिन के हफ़्ते का अनुमान'], takeHome: ['Take home', 'हाथ में'], deductionsLabel: ['PF, ESI and tax', 'PF, ESI और टैक्स'],
+  netByWeek: ['Net pay by week', 'हर हफ़्ते की नेट कमाई'], bestWeek: ['Best week', 'सबसे अच्छा हफ़्ता'], averageWeek: ['Average week', 'औसत हफ़्ता'], savedPf: ['PF saved', 'PF बचत'],
+  idCard: ['Worker ID card', 'कर्मचारी पहचान पत्र'], memberSince: ['Member since', 'सदस्यता'], workerId: ['Worker ID', 'कर्मचारी ID'], skill: ['Skill', 'हुनर'], showAtGate: ['Show this card at the site gate.', 'साइट के गेट पर यह कार्ड दिखाएँ।'],
   // Statuses
   Present: ['Present', 'उपस्थित'], 'Half-day': ['Half-day', 'आधा दिन'], Absent: ['Absent', 'अनुपस्थित'], Pending: ['Pending', 'बाकी'], Paid: ['Paid', 'भुगतान हुआ'], Approved: ['Approved', 'स्वीकृत'], Disputed: ['Disputed', 'विवादित'], Verified: ['Verified', 'सत्यापित'], Rejected: ['Rejected', 'अस्वीकृत'], Expired: ['Expired', 'समाप्त'], Accepted: ['Accepted', 'स्वीकार किया'], Declined: ['Declined', 'मना किया'], 'Position filled': ['Position filled', 'जगह भर गई'], Open: ['Open', 'दर्ज'], 'In Progress': ['In Progress', 'काम जारी'], Resolved: ['Resolved', 'हल हुआ'], 'On shift': ['On shift', 'शिफ़्ट पर'], Upcoming: ['Upcoming', 'आने वाला'],
 }

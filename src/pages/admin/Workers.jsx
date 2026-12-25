@@ -15,6 +15,7 @@ import PageHeader from '../../components/ui/PageHeader'
 import { PayslipDownload } from '../../components/ui/PayslipModal'
 import { Rating } from '../../components/ui/StarRating'
 import Tabs from '../../components/ui/Tabs'
+import WorkerPerformance from '../../components/ui/WorkerPerformance'
 import WorkerName from '../../components/ui/WorkerName'
 import { CITIES, SKILLS } from '../../data/constants'
 import { confirm } from '../../store/useConfirm'
@@ -117,7 +118,7 @@ function WorkerDrawer({ worker, onClose }) {
         </div>
       </div>
       <div className="my-5">
-        <Tabs label="Worker details" value={tab} onChange={setTab} tabs={[['profile', 'Profile'], ['documents', 'Documents'], ['deployments', 'Deployments'], ['payslips', 'Payslips']]} />
+        <Tabs label="Worker details" value={tab} onChange={setTab} tabs={[['profile', 'Profile'], ['performance', 'Performance'], ['documents', 'Documents'], ['deployments', 'Deployments'], ['payslips', 'Payslips']]} />
       </div>
       <div key={tab} role="tabpanel" className="rise">
         {tab === 'profile' && (
@@ -132,6 +133,7 @@ function WorkerDrawer({ worker, onClose }) {
             ]}
           />
         )}
+        {tab === 'performance' && <WorkerPerformance worker={worker} />}
         {tab === 'documents' && <Documents worker={worker} />}
         {tab === 'deployments' && <Deployments worker={worker} />}
         {tab === 'payslips' && <Payslips worker={worker} />}

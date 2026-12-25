@@ -16,9 +16,11 @@ export function scoreWorker(worker, requirement) {
   const skillIndex = worker.skills.indexOf(requirement.skill)
   const skillMatch = skillIndex === 0 ? 'primary' : skillIndex > 0 ? 'secondary' : 'none'
   const distance = distanceKm(worker, requirement)
-  const score =
-    { primary: 60, secondary: 45, none: 0 }[skillMatch] + 30 * Math.max(0, 1 - distance / 100) + (worker.rating / 5) * 10
-  return { worker, skillMatch, distance, score: Math.round(score) }
+  const skill = { primary: 60, secondary: 45, none: 0 }[skillMatch]
+  const near = 30 * Math.max(0, 1 - distance / 100)
+  const rating = (worker.rating / 5) * 10
+  const parts = [['Skill', skill, 60], ['Distance', Math.round(near), 30], ['Rating', Math.round(rating), 10]]
+  return { worker, skillMatch, distance, score: Math.round(skill + near + rating), parts }
 }
 
 /** Available workers who have the skill or live in the city, best first. KYC-verified workers win ties. */

@@ -54,7 +54,7 @@ src/
   store/        Zustand stores: app data, toasts, confirm dialog
   data/         constants and the seed generator
   hooks/        form handling, translation, first-load state
-  utils/        calculations, matching, selectors, PDF, exports, translations, validation, dates
+  utils/        calculations, insights (attendance, punctuality, fill rate), matching, selectors, PDF, exports, translations, validation, dates
 ```
 
 ## Business rules
@@ -62,6 +62,7 @@ src/
 | Rule | Value |
 | --- | --- |
 | Half-day | 50% of the daily rate |
+| On time | checked in within 10 minutes of the shift start |
 | Overtime | hours above 8 a day at 1.5 times the hourly rate (daily rate / 8) |
 | Weekly gross | approved days x rate, plus overtime |
 | PF | 12% of basic, where basic is 50% of gross |

@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion'
 import { FileCheck2, FileX2 } from 'lucide-react'
 import Avatar from '../../components/ui/Avatar'
 import Badge from '../../components/ui/Badge'
@@ -5,11 +6,16 @@ import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import Details from '../../components/ui/Details'
 import { Input, Select } from '../../components/ui/Field'
+import DayStrip from '../../components/ui/DayStrip'
+import Logo from '../../components/ui/Logo'
+import Metrics from '../../components/ui/Metrics'
 import LanguageToggle from '../../components/ui/LanguageToggle'
 import PageHeader from '../../components/ui/PageHeader'
 import { Rating } from '../../components/ui/StarRating'
 import { CITIES, SKILLS } from '../../data/constants'
 import { toast, toastResult } from '../../store/useToast'
+import { formatMonth } from '../../utils/dates'
+import { workerStats } from '../../utils/insights'
 import { formatPhone, maskAccount } from '../../utils/format'
 import { useForm } from '../../hooks/useForm'
 import { minLength, required } from '../../utils/validation'
@@ -21,6 +27,7 @@ export default function Profile() {
     { name: worker.name, city: worker.city, skills: worker.skills },
     { name: [required('Name'), minLength('Name', 3)], city: [required('City')], skills: [required('At least one skill')] },
   )
+  const stats = workerStats(state, worker.id)
   const available = worker.availability === 'Available'
 
   const save = submit((v) => {
@@ -44,16 +51,33 @@ export default function Profile() {
   return (
     <div className="space-y-5">
       <PageHeader title={t('profile')} />
-      <Card>
-        <div className="flex items-center gap-4">
-          <Avatar name={worker.name} size="lg" />
-          <div>
-            <p className="text-lg font-semibold">{worker.name}</p>
-            <p className="mb-1.5 text-sm text-muted">{formatPhone(worker.phone)}</p>
-            <Badge status={worker.kyc}>KYC: {t(worker.kyc)}</Badge>
+      <div>
+        <motion.section
+          aria-label={t('idCard')} className="overflow-hidden rounded-2xl bg-teal text-white shadow-card" style={{ transformPerspective: 900 }}
+          initial={{ opacity: 0, rotateX: -18, y: 16 }} animate={{ opacity: 1, rotateX: 0, y: 0 }} transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <div className="flex items-center justify-between gap-3 px-6 py-4"><Logo className="text-sm" /><Badge status={worker.kyc}>KYC: {t(worker.kyc)}</Badge></div>
+          <div className="h-1.5 bg-hivis" />
+          <div className="flex items-center gap-4 px-6 pt-5">
+            <Avatar name={worker.name} size="lg" />
+            <div className="min-w-0"><p className="text-xl font-semibold">{worker.name}</p><p className="text-sm text-white/75">{formatPhone(worker.phone)}</p></div>
           </div>
-        </div>
-        <div className="mt-5 flex items-center justify-between gap-4 border-t pt-4">
+          <dl className="grid grid-cols-3 gap-4 px-6 pt-5 pb-6 text-sm">
+            {[[t('workerId'), worker.id], [t('skill'), worker.skills[0]], [t('memberSince'), formatMonth(worker.joinedAt)]].map(([label, value]) => (
+              <div key={label}><dt className="text-xs text-white/70">{label}</dt><dd className="mt-0.5 font-semibold">{value}</dd></div>
+            ))}
+          </dl>
+        </motion.section>
+        <p className="mt-2 text-center text-xs text-muted">{t('showAtGate')}</p>
+      </div>
+
+      <Card title={t('yourRecord')}>
+        <Metrics items={[[t('daysWorked'), stats.days], [t('hoursWorked'), stats.hours], [t('overtimeHrs'), stats.overtime], [t('rating'), worker.rating.toFixed(1)]]} />
+        <div className="mt-6"><DayStrip records={stats.records} label={t} /></div>
+      </Card>
+
+      <Card>
+        <div className="flex items-center justify-between gap-4">
           <div>
             <p className="font-medium">{t('availableForWork')}</p>
             <p className="text-sm text-muted">{t(deployment ? 'busyNote' : available ? 'canReceive' : 'notMatched')}</p>
