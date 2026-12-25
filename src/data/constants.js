@@ -20,4 +20,7 @@ export const DOCUMENT_TYPES = ['Aadhaar card', 'PAN card', 'Bank passbook', 'Pol
 
 export const ISSUE_TYPES = ['Payment', 'Attendance', 'Site safety', 'Supervisor conduct', 'Other']
 
+export const FAKE_OFFER_TOPIC = 'Report a fake job offer'
+export const ENQUIRY_TOPICS = ['I need workers', 'I am looking for work', 'Pay or payslip question', FAKE_OFFER_TOPIC, 'Something else']
+
 export const shiftLabel = (shift) => `${shift} (${SHIFTS[shift].start}–${SHIFTS[shift].end})`

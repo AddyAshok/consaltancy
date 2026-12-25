@@ -8,6 +8,10 @@ export const phone = (v) =>
 
 export const normalisePhone = (v) => String(v).replace(/^\+91/, '').replace(/[\s-]/g, '')
 
+export const email = (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim()) ? null : 'Enter an email address like name@example.com')
+/** Runs a rule only when something was typed. */
+export const optional = (rule) => (v) => (String(v ?? '').trim() ? rule(v) : null)
+
 export const positive = (label) => (v) => (Number(v) > 0 ? null : `${label} must be more than 0`)
 export const positiveInt = (label) => (v) =>
   Number.isInteger(Number(v)) && Number(v) > 0 ? null : `${label} must be a whole number above 0`

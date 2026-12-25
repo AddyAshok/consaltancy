@@ -211,6 +211,10 @@ export function createSeed() {
   const state = {
     workers, companies, requirements, deployments, attendance, settings,
     invoices: [], payouts: [], offers: [], complaints: [], activity: [], notifications: [],
+    enquiries: [
+      { id: 'E002', name: 'Rohit Bansal', email: 'rohit@example.com', phone: '', topic: 'I need workers', message: 'We are opening a small warehouse in Pune next month and need six helpers for the morning shift.', createdAt: hoursAgo(4), replied: false },
+      { id: 'E001', name: 'Meena Joseph', email: 'meena@example.com', phone: '9999912345', topic: 'Report a fake job offer', message: 'Someone asked me for ₹1,500 as a uniform deposit and used your company name.', createdAt: hoursAgo(30), replied: true },
+    ],
   }
 
   // ---- Invoices ---- last week is left un-invoiced for C01 and C02 so the generator has something to do.

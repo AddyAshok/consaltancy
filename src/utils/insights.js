@@ -97,6 +97,7 @@ export function attentionItems(state, today = todayISO()) {
     { id: 'attendance', count: state.attendance.filter(isApprovable).length },
     { id: 'disputes', count: state.attendance.filter((r) => r.approval === 'Disputed').length },
     { id: 'complaints', count: state.complaints.filter((c) => c.status === 'Open').length },
+    { id: 'enquiries', count: state.enquiries.filter((e) => !e.replied).length },
     { id: 'kyc', count: state.workers.filter((w) => w.kyc === 'Pending').length },
     { id: 'documents', count: expired.length },
     { id: 'vacancies', count: vacancies },

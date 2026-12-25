@@ -1,5 +1,5 @@
 import {
-  Banknote, Bell, ChartColumn, Building2, CalendarCheck, CircleHelp, ClipboardList, FilePlus2, FileText, Gift, Home, LayoutDashboard,
+  Banknote, Bell, ChartColumn, Building2, CalendarCheck, CircleHelp, ClipboardList, FilePlus2, FileText, Gift, Home, LayoutDashboard, Mail,
   MessageSquareWarning, Settings, Star, UserRound, Users,
 } from 'lucide-react'
 
@@ -17,6 +17,7 @@ export const ROLES = {
       { to: '/admin/invoices', label: 'Invoicing', icon: FileText },
       { to: '/admin/payouts', label: 'Payouts', icon: Banknote },
       { to: '/admin/complaints', label: 'Complaints', icon: MessageSquareWarning },
+      { to: '/admin/enquiries', label: 'Enquiries', icon: Mail },
       { to: '/admin/reports', label: 'Reports', icon: ChartColumn },
       { to: '/admin/settings', label: 'Settings', icon: Settings },
     ],

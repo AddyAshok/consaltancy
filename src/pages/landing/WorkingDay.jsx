@@ -79,8 +79,8 @@ export default function WorkingDay() {
             <p className="relative flex items-center gap-2 text-sm font-semibold text-muted">
               <span className={`absolute top-0.5 -left-[41px] size-4 rounded-full border-2 transition-colors duration-300 ${i <= active ? 'border-hivis bg-hivis' : 'bg-page'}`} aria-hidden />
               <Clock size={15} aria-hidden />{step.time}</p>
-            <h3 className={`mt-2 text-2xl font-bold transition-opacity duration-300 ${i === active ? '' : 'lg:opacity-45'}`}>{step.title}</h3>
-            <p className={`mt-3 max-w-md text-muted transition-opacity duration-300 ${i === active ? '' : 'lg:opacity-60'}`}>{step.text}</p>
+            <h3 className={`mt-2 text-2xl font-bold transition-colors duration-300 ${i === active ? 'text-primary' : 'lg:text-muted'}`}>{step.title}</h3>
+            <p className={`mt-3 max-w-md transition-colors duration-300 ${i === active ? '' : 'text-muted'}`}>{step.text}</p>
             <motion.div className="mt-6 lg:hidden" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}><Panel step={step} /></motion.div>
           </motion.li>
         ))}

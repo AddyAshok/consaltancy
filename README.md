@@ -15,7 +15,8 @@ npm run build    # production build in dist/
 npm run preview  # serve that build locally
 ```
 
-The landing page is at `/`; pick a role at `/login`. Use the menu at the top right to switch role or identity at any time.
+The public site is at `/` with articles under `/insights`. Its contact form saves to this browser and shows up in
+**Admin > Enquiries**; the newsletter form saves nothing. Pick a role at `/login`. Use the menu at the top right to switch role or identity at any time.
 **Admin > Settings > Reset demo data** restores the sample data, dated around today. Do this if you come back
 after a week or more, since attendance is seeded for the week of the first visit.
 

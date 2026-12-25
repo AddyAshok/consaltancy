@@ -116,6 +116,15 @@ export const useStore = create(
         set((s) => ({ notifications: s.notifications.map((n) => (isMine(s.session, n) ? { ...n, read: true } : n)) })),
       updateSettings: (settings) => set((s) => ({ settings: { ...s.settings, ...settings } })),
 
+      sendEnquiry: (data) =>
+        set((s) =>
+          withActivity(
+            notifyAdmin({ ...s, enquiries: [{ ...data, id: uid('E'), createdAt: Date.now(), replied: false }, ...s.enquiries] }, `New enquiry: ${data.topic}`, '/admin/enquiries'),
+            'complaint', `${data.name} sent an enquiry: ${data.topic}`,
+          ),
+        ),
+      closeEnquiry: (id) => set((s) => ({ enquiries: patch(s.enquiries, id, { replied: true }) })),
+
       // ---- Workers ----
       setKyc: (ids, kyc) =>
         set((s) => {

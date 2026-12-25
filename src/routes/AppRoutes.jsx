@@ -5,6 +5,7 @@ import { useStore } from '../store/useStore'
 import { ROLES } from './roles'
 
 const Landing = lazy(() => import('../pages/landing/Landing'))
+const Insight = lazy(() => import('../pages/landing/Insight'))
 const Login = lazy(() => import('../pages/auth/Login'))
 
 const PAGES = {
@@ -18,6 +19,7 @@ const PAGES = {
     ['invoices', lazy(() => import('../pages/admin/Invoices'))],
     ['payouts', lazy(() => import('../pages/admin/Payouts'))],
     ['complaints', lazy(() => import('../pages/admin/Complaints'))],
+    ['enquiries', lazy(() => import('../pages/admin/Enquiries'))],
     ['reports', lazy(() => import('../pages/admin/Reports'))],
     ['settings', lazy(() => import('../pages/admin/Settings'))],
   ],
@@ -56,6 +58,7 @@ export default function AppRoutes() {
     <Suspense fallback={<div className="min-h-dvh" />}>
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/insights/:slug" element={<Insight />} />
       <Route path="/login" element={session ? <Navigate to={home} replace /> : <Login />} />
       {Object.entries(PAGES).map(([role, pages]) => (
         <Route key={role} path={`/${role}`} element={<RequireRole role={role} />}>

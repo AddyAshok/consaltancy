@@ -27,6 +27,7 @@ const ATTENTION = {
   attendance: [(i) => `${plural(i.count, 'attendance record')} to approve`, () => 'Only approved days can be invoiced and paid.', '/admin/attendance'],
   disputes: [(i) => `${plural(i.count, 'disputed day')} to settle`, () => 'A client does not agree with the record.', '/admin/attendance'],
   complaints: [(i) => `${plural(i.count, 'new complaint')}`, () => 'No one has started on these yet.', '/admin/complaints'],
+  enquiries: [(i) => `${plural(i.count, 'website enquiry', 'website enquiries')} to answer`, () => 'Sent from the contact form.', '/admin/enquiries'],
   kyc: [(i) => `${plural(i.count, 'worker')} waiting for KYC`, () => 'They cannot be deployed until verified.', '/admin/workers'],
   documents: [(i) => `${plural(i.count, 'worker')} with an expired document`, () => 'Ask for a renewed police verification.', '/admin/workers'],
   vacancies: [(i) => `${plural(i.count, 'position')} still open`, () => 'See who is available and nearby.', '/admin/requirements'],
